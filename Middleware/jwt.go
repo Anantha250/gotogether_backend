@@ -8,6 +8,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+
 func JWT_Handler() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		cookie := c.Cookies("AuthToken")
