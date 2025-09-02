@@ -17,9 +17,7 @@ import (
 func main() {
 	// โหลด .env
 	godotenv.Load()
-
-	fmt.Println("ClientID:", os.Getenv("GOOGLE_CLIENT_ID"))
-	fmt.Println("RedirectURL:", os.Getenv("GOOGLE_REDIRECT_URL"))
+	
 	fmt.Println("Starting server...")
 
 	// เชื่อม DB
