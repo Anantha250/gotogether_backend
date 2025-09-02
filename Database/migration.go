@@ -1,11 +1,14 @@
 package database
 
 import (
-	Models "Softdev_Backend/Models"
+	models "Softdev_Backend/models"
 
 	"gorm.io/gorm"
 )
 
 func Migrate(db *gorm.DB) {
-	db.AutoMigrate(&Models.User{})
+    if err := db.AutoMigrate(&models.User{}); err != nil {
+        panic("Failed to migrate database: " + err.Error())
+    }
 }
+

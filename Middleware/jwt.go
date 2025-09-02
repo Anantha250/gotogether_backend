@@ -15,7 +15,6 @@ func JWT_Handler() fiber.Handler {
 		if cookie == "" {
 			return c.SendStatus(fiber.StatusUnauthorized)
 		}
-		// Validate the token here
 		var secret_key = os.Getenv("SECRET_KEY")
 		token, err := jwt.Parse(cookie, func(token *jwt.Token) (any, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -38,12 +37,12 @@ func JWT_Handler() fiber.Handler {
 			clear_cookie(c)
 			return c.SendStatus(fiber.StatusUnauthorized)
 		}
-		// Store user information in context
 		c.Locals("claims", claims)
 		c.Locals("user_id", uint(claims["user_id"].(float64)))
 		return c.Next()
 	}
 }
+
 
 func clear_cookie(c *fiber.Ctx) {
 	c.Cookie(&fiber.Cookie{

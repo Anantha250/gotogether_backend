@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	Model "Softdev_Backend/Models"
+	Model "Softdev_Backend/models"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
@@ -85,6 +85,14 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Expires: time.Now().Add(time.Hour * 24),
 	})
 	return c.JSON(fiber.Map{"user": selected_user.Name})
+}
+
+func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
+	var user Model.User
+	if err := db.First(&user, id).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
 
 func Profile(c *fiber.Ctx, db *gorm.DB) error {
