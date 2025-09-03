@@ -116,6 +116,9 @@ func Logout(c *fiber.Ctx) error {
 		Name:    "AuthToken",
 		Value:   "",
 		Expires: time.Now().Add(-time.Hour),
+		HTTPOnly: true,
+        SameSite: "Lax",
+        Secure:   false,
 	})
 	return c.JSON(fiber.Map{"message": "Logged out successfully"})
 }

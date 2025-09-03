@@ -50,9 +50,8 @@ func main() {
 
 	app.Get("/auth/google/login", Controller.GoogleLogin)
 
-	app.Get("/auth/google/callback", Controller.GoogleCallback)
+	app.Get("/auth/google/callback", Controller.GoogleCallback(db))
 
-	app.Get("/auth/google/exchange", Controller.GoogleExchange(db))
 
 	app.Get("/api/profile", Middleware.JWT_Handler(), func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)

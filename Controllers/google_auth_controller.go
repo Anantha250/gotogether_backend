@@ -22,25 +22,10 @@ func GoogleLogin(c *fiber.Ctx) error {
 	return c.Redirect(url, fiber.StatusTemporaryRedirect)
 }
 
-func GoogleCallback(c *fiber.Ctx) error {
-	code := c.Query("code")
-	if code == "" {
-		return c.Status(fiber.StatusBadRequest).SendString("Code not found")
-	}
-
-	// ส่ง code กลับไป frontend
-	redirectURL := "http://localhost:5173/login?code=" + code
-	return c.Redirect(redirectURL, fiber.StatusTemporaryRedirect)
-}
-
-func GoogleExchange(db *gorm.DB) fiber.Handler {
+func GoogleCallback(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx := context.Background()
 		code := c.Query("code")
-		if code == "" {
-			return c.Status(fiber.StatusBadRequest).SendString("Code not found")
-		}
-
 		token, err := config.GetGoogleOauthConfig().Exchange(ctx, code)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).SendString("Failed to exchange token")
@@ -60,6 +45,7 @@ func GoogleExchange(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusUnauthorized).SendString("Email must be kmitl.ac.th")
 		}
 
+		// Upsert user
 		user, err := models.FindUserByEmail(db, email)
 		if err != nil {
 			user, _ = models.CreateUser(db, email, userData["name"].(string))
@@ -67,16 +53,18 @@ func GoogleExchange(db *gorm.DB) fiber.Handler {
 			user.Name = userData["name"].(string)
 			models.UpdateUser(db, user)
 		}
-		jwtToken, _ := utils.GenerateToken(int(user.ID))
 
+		jwtToken, _ := utils.GenerateToken(int(user.ID))
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
 			Value:    jwtToken,
 			Expires:  time.Now().Add(24 * time.Hour),
 			HTTPOnly: true,
 			SameSite: "Lax",
-			Secure:   false,
+            Secure:   false, 
 		})
+
+		// return c.Redirect("http://localhost:5173/dashboard", fiber.StatusTemporaryRedirect)
 
 		return c.JSON(fiber.Map{
 			"token": jwtToken,
@@ -84,6 +72,7 @@ func GoogleExchange(db *gorm.DB) fiber.Handler {
 				"id":    user.ID,
 				"email": user.Email,
 				"name":  user.Name,
+				
 			},
 		})
 	}
