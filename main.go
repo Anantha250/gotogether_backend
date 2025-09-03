@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -17,7 +16,7 @@ import (
 func main() {
 	// โหลด .env
 	godotenv.Load()
-	
+
 	fmt.Println("Starting server...")
 
 	// เชื่อม DB
@@ -35,11 +34,9 @@ func main() {
 		AllowCredentials: true,
 	}))
 
-	// Routes ปกติ
 	app.Get("/", Controller.Index)
 	app.Get("/info", Controller.Info)
 
-	// User API
 	app.Post("/User/register", func(c *fiber.Ctx) error {
 		return Controller.Register(c, db)
 	})
@@ -52,7 +49,10 @@ func main() {
 	app.Post("/User/logout", Controller.Logout)
 
 	app.Get("/auth/google/login", Controller.GoogleLogin)
-	app.Get("/auth/google/callback", Controller.GoogleCallback(db))
+
+	app.Get("/auth/google/callback", Controller.GoogleCallback)
+
+	app.Get("/auth/google/exchange", Controller.GoogleExchange(db))
 
 	app.Get("/api/profile", Middleware.JWT_Handler(), func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
