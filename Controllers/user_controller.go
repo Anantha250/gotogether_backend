@@ -82,7 +82,8 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Name:  "AuthToken",
 		Value: tokenString,
 		// Set other cookie options as needed
-		Expires: time.Now().Add(time.Hour * 24),
+		HTTPOnly: true,
+		Expires:  time.Now().Add(time.Hour * 24),
 	})
 	return c.JSON(fiber.Map{"user": selected_user.Name})
 }
