@@ -37,8 +37,14 @@ func JWT_Handler() fiber.Handler {
 			clear_cookie(c)
 			return c.SendStatus(fiber.StatusUnauthorized)
 		}
+		
 		c.Locals("claims", claims)
-		c.Locals("user_id", uint(claims["user_id"].(float64)))
+		if uid, ok := claims["user_id"].(float64); ok {
+		c.Locals("user_id", uint(uid))
+		} else {
+			clear_cookie(c)
+			return c.SendStatus(fiber.StatusUnauthorized)
+		}
 		return c.Next()
 	}
 }

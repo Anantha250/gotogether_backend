@@ -30,7 +30,7 @@ func main() {
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     "http://localhost:5173",
 		AllowMethods:     "GET,POST,PUT,DELETE",
-		AllowHeaders:     "Authorization, Content-Type",
+		AllowHeaders:     "Authorization, Content-Type, Set-Cookie",
 		AllowCredentials: true,
 	}))
 

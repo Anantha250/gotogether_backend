@@ -22,6 +22,7 @@ func GoogleLogin(c *fiber.Ctx) error {
 	return c.Redirect(url, fiber.StatusTemporaryRedirect)
 }
 
+
 func GoogleCallback(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx := context.Background()
@@ -55,24 +56,24 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 		}
 
 		jwtToken, _ := utils.GenerateToken(int(user.ID))
+
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
 			Value:    jwtToken,
 			Expires:  time.Now().Add(24 * time.Hour),
 			HTTPOnly: true,
-			SameSite: "Lax",
-            Secure:   false, 
+			SameSite: "None",
+            Secure:   false,
 		})
 
-		// return c.Redirect("http://localhost:5173/dashboard", fiber.StatusTemporaryRedirect)
+		// return c.Redirect("http://localhost:5173/profile")
 
 		return c.JSON(fiber.Map{
-			"token": jwtToken,
 			"user": fiber.Map{
 				"id":    user.ID,
 				"email": user.Email,
 				"name":  user.Name,
-				
+				"token": jwtToken,
 			},
 		})
 	}
