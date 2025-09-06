@@ -11,7 +11,11 @@ import (
 )
 
 func main() {
-	godotenv.Load()
+	err := godotenv.Load()
+	if err != nil {
+        fmt.Println("Error loading .env file:", err)
+    }
+
 	fmt.Println("Starting server...")
 
 	// Connect to database

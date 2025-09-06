@@ -20,6 +20,8 @@ type User struct {
 	Balance  int64  `json:"balance"`
 	Role     Role   `json:"role"`
 	IsBanned bool   `json:"is_banned"`
+
+	DriverProfile Driver `json:"driver_profile" gorm:"foreignKey:UserID"`
 }
 
 func FindUserByEmail(db *gorm.DB, email string) (*User, error) {

@@ -22,7 +22,6 @@ func TopUp(db *gorm.DB) fiber.Handler {
 			return c.Status(400).JSON(fiber.Map{"error": "Amount must be > 0"})
 		}
 
-		// อัปเดต balance
 		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
 			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
@@ -30,7 +29,6 @@ func TopUp(db *gorm.DB) fiber.Handler {
 		user.Balance += body.Amount
 		db.Save(&user)
 
-		// สร้าง transaction
 		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.TopUp, Status: "success"}
 		db.Create(&tx)
 
