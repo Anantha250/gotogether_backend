@@ -43,7 +43,9 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Get("/auth/google/callback", Controller.GoogleCallback(db))
 
-	app.Post("/topup", Middleware.JWT_Handler(), Controller.TopUp(db))
+	app.Post("/topup", Middleware.JWT_Handler(), Controller.CreateTopUp(db))
+
+	app.Post("/topup/confirm", Middleware.JWT_Handler(), Controller.ConfirmTopUp(db))
 
 	app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
 

@@ -3,7 +3,6 @@ package Controller
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -57,7 +56,6 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 		}
 
 		jwtToken, _ := Middleware.GenerateToken(int(user.ID))
-		fmt.Println("Generated JWT:", jwtToken)
 
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
