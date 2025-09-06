@@ -5,38 +5,78 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
+
+	"github.com/skip2/go-qrcode"
+    "encoding/base64"
+	"fmt"
 )
 
-func TopUp(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(uint)
+func CreateTopUp(db *gorm.DB) fiber.Handler {
+    return func(c *fiber.Ctx) error {
+        type Request struct {
+            Amount float64 `json:"amount"`
+        }
+        var body Request
+        if err := c.BodyParser(&body); err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
+        }
 
-		var body struct {
-			Amount int64 `json:"amount"`
-		}
-		if err := c.BodyParser(&body); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
-		}
+        userID := c.Locals("user_id").(uint)
 
-		if body.Amount <= 0 {
-			return c.Status(400).JSON(fiber.Map{"error": "Amount must be > 0"})
-		}
+        txn := models.Transaction{
+            UserID: userID,
+			Amount: int64(body.Amount),
+            Type:   "topup",
+            Status: "pending",
+        }
+        db.Create(&txn)
 
-		// อัปเดต balance
-		var user models.User
-		if err := db.First(&user, userID).Error; err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
-		}
-		user.Balance += body.Amount
-		db.Save(&user)
+        qrData := fmt.Sprintf("topup://txn/%d", txn.ID)
+        png, _ := qrcode.Encode(qrData, qrcode.Medium, 256)
+        qrBase64 := base64.StdEncoding.EncodeToString(png)
 
-		// สร้าง transaction
-		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.TopUp, Status: "success"}
-		db.Create(&tx)
-
-		return c.JSON(fiber.Map{"message": "Top up success", "balance": user.Balance})
-	}
+        return c.JSON(fiber.Map{
+            "message": "Scan this QR to complete top-up",
+            "qr_code": qrBase64, // frontend สามารถ render เป็น <img src="data:image/png;base64,...."/>
+            "transaction_id": txn.ID,
+        })
+    }
 }
+
+func ConfirmTopUp(db *gorm.DB) fiber.Handler {
+    return func(c *fiber.Ctx) error {
+        type Request struct {
+            TransactionID uint `json:"transaction_id"`
+        }
+        var body Request
+        if err := c.BodyParser(&body); err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
+        }
+
+        txn := models.Transaction{}
+        if err := db.First(&txn, body.TransactionID).Error; err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Transaction not found"})
+        }
+
+        if txn.Status != "pending" {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Transaction already completed"})
+        }
+
+        user := models.User{}
+        db.First(&user, txn.UserID)
+        user.Balance += txn.Amount
+        db.Save(&user)
+
+        txn.Status = "success"
+        db.Save(&txn)
+
+        return c.JSON(fiber.Map{
+            "message": "Top-up completed",
+            "balance": user.Balance,
+        })
+    }
+}
+
 
 func Pay(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {

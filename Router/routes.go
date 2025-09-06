@@ -15,7 +15,7 @@ func Route(db *gorm.DB) *fiber.App {
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     "http://localhost:5173",
 		AllowMethods:     "GET,POST,PUT,DELETE",
-		AllowHeaders:     "Authorization ,Content-Type",
+		AllowHeaders:     "Authorization, Content-Type",
 		AllowCredentials: true,
 		// ExposeHeaders: "Content-Length",
 		// MaxAge:       300,
@@ -43,18 +43,25 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Get("/auth/google/callback", Controller.GoogleCallback(db))
 
-	app.Post("/topup", Middleware.JWT_Handler(), Controller.TopUp(db))
-	app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
-	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
+	app.Post("/topup", Middleware.JWT_Handler(), Controller.CreateTopUp(db))
 
+	app.Post("/topup/confirm", Middleware.JWT_Handler(), Controller.ConfirmTopUp(db))
+
+	app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
+
+	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
 	admin := app.Group("/admin", Middleware.JWT_Handler(), Middleware.AdminOnly())
 
 	admin.Get("/reports", Controller.GetAllReports(db))
+
 	admin.Post("/reports/:id/resolve", Controller.ResolveReport(db))
 
 	admin.Post("/users/:id/ban", Controller.BanUser(db))
+
 	admin.Post("/users/:id/unban", Controller.UnbanUser(db))
+
+	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
 
 	return app
 }

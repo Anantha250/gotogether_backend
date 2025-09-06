@@ -9,9 +9,9 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"Softdev_Backend/Middleware"
 	"Softdev_Backend/config"
 	"Softdev_Backend/models"
-	"Softdev_Backend/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -55,7 +55,7 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 			models.UpdateUser(db, user)
 		}
 
-		jwtToken, _ := utils.GenerateToken(int(user.ID))
+		jwtToken, _ := Middleware.GenerateToken(int(user.ID))
 
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
