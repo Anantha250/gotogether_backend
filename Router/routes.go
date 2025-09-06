@@ -1,0 +1,60 @@
+package Router
+
+import (
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"gorm.io/gorm"
+
+	Controller "Softdev_Backend/Controllers"
+	Middleware "Softdev_Backend/Middleware"
+)
+
+func Route(db *gorm.DB) *fiber.App {
+	app := fiber.New()
+
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     "http://localhost:5173",
+		AllowMethods:     "GET,POST,PUT,DELETE",
+		AllowHeaders:     "Authorization ,Content-Type",
+		AllowCredentials: true,
+		// ExposeHeaders: "Content-Length",
+		// MaxAge:       300,
+	}))
+
+	app.Get("/", Controller.Index)
+
+	app.Get("/info", Controller.Info)
+
+	app.Post("/User/register", func(c *fiber.Ctx) error {
+		return Controller.Register(c, db)
+	})
+
+	app.Post("/User/login", func(c *fiber.Ctx) error {
+		return Controller.Login(c, db)
+	})
+
+	app.Get("/User/profile", Middleware.JWT_Handler(), func(c *fiber.Ctx) error {
+		return Controller.Profile(c, db)
+	})
+
+	app.Post("/User/logout", Controller.Logout)
+
+	app.Get("/auth/google/login", Controller.GoogleLogin)
+
+	app.Get("/auth/google/callback", Controller.GoogleCallback(db))
+
+	app.Post("/topup", Middleware.JWT_Handler(), Controller.TopUp(db))
+	app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
+	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
+
+
+	admin := app.Group("/admin", Middleware.JWT_Handler(), Middleware.AdminOnly())
+
+	admin.Get("/reports", Controller.GetAllReports(db))
+	admin.Post("/reports/:id/resolve", Controller.ResolveReport(db))
+
+	admin.Post("/users/:id/ban", Controller.BanUser(db))
+	admin.Post("/users/:id/unban", Controller.UnbanUser(db))
+
+	return app
+}

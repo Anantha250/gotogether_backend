@@ -4,11 +4,22 @@ import (
 	"gorm.io/gorm"
 )
 
+type Role string
+
+const (
+	RoleUser   Role = "user"
+	RoleDriver Role = "driver"
+	RoleAdmin  Role = "admin"
+)
+
 type User struct {
 	gorm.Model
 	Name     string `json:"name"`
 	Email    string `json:"email" gorm:"uniqueIndex"`
 	Password string `json:"password,omitempty"`
+	Balance  int64  `json:"balance"`
+	Role     Role   `json:"role"`
+	IsBanned bool   `json:"is_banned"`
 }
 
 func FindUserByEmail(db *gorm.DB, email string) (*User, error) {

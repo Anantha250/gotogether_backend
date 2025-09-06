@@ -14,7 +14,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// router
 func Register(c *fiber.Ctx, db *gorm.DB) error {
 	req := &Model.RegisterRequest{}
 	if err := c.BodyParser(req); err != nil {
@@ -82,17 +81,10 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Name:  "AuthToken",
 		Value: tokenString,
 		// Set other cookie options as needed
-		Expires: time.Now().Add(time.Hour * 24),
+		HTTPOnly: true,
+		Expires:  time.Now().Add(time.Hour * 24),
 	})
 	return c.JSON(fiber.Map{"user": selected_user.Name})
-}
-
-func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
-	var user Model.User
-	if err := db.First(&user, id).Error; err != nil {
-		return nil, err
-	}
-	return &user, nil
 }
 
 func Profile(c *fiber.Ctx, db *gorm.DB) error {
@@ -116,9 +108,6 @@ func Logout(c *fiber.Ctx) error {
 		Name:    "AuthToken",
 		Value:   "",
 		Expires: time.Now().Add(-time.Hour),
-		HTTPOnly: true,
-        SameSite: "Lax",
-        Secure:   false,
 	})
 	return c.JSON(fiber.Map{"message": "Logged out successfully"})
 }
@@ -133,4 +122,12 @@ func CreateUser(db *gorm.DB, user *Model.User) error {
 	user.Password = string(password_hashed)
 
 	return db.Create(user).Error
+}
+
+func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
+	var user Model.User
+	if err := db.First(&user, id).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
