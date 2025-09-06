@@ -28,6 +28,17 @@ services:
       - postgres
     restart: unless-stopped
 
+  redis:
+    image: redis:latest
+    container_name: redis
+    command: ["redis-server", "--requirepass", "G23_redis"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   pgadmin_data:
+  redis_data:

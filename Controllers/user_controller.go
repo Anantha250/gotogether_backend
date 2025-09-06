@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	Model "Softdev_Backend/Models"
+	Model "Softdev_Backend/models"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
@@ -14,7 +14,6 @@ import (
 	"gorm.io/gorm"
 )
 
-// router
 func Register(c *fiber.Ctx, db *gorm.DB) error {
 	req := &Model.RegisterRequest{}
 	if err := c.BodyParser(req); err != nil {
@@ -82,7 +81,8 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Name:  "AuthToken",
 		Value: tokenString,
 		// Set other cookie options as needed
-		Expires: time.Now().Add(time.Hour * 24),
+		HTTPOnly: true,
+		Expires:  time.Now().Add(time.Hour * 24),
 	})
 	return c.JSON(fiber.Map{"user": selected_user.Name})
 }
@@ -122,4 +122,12 @@ func CreateUser(db *gorm.DB, user *Model.User) error {
 	user.Password = string(password_hashed)
 
 	return db.Create(user).Error
+}
+
+func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
+	var user Model.User
+	if err := db.First(&user, id).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
 }

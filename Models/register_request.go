@@ -1,4 +1,4 @@
-package Model
+package models
 
 type RegisterRequest struct {
 	Name            string `json:"name"`
