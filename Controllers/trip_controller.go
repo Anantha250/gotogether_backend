@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 
 )
-
+//////////////////ยังไม่เสร็จรอเส้นทาง///////////////////////
 func CompleteTrip(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         tripID := c.Params("id")
