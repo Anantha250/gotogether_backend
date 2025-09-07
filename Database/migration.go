@@ -7,7 +7,11 @@ import (
 )
 
 func Migrate(db *gorm.DB) {
-    if err := db.AutoMigrate(&Models.User{}, &Models.Driver{}, &Models.Transaction{}); err != nil {
+    if err := db.AutoMigrate(&Models.User{},
+         &Models.Driver{}, 
+         &Models.Transaction{},
+         &Models.Escrow{},
+         &Models.Trip{}); err != nil {
         panic("Failed to migrate database: " + err.Error())
     }
 }

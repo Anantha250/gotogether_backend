@@ -51,6 +51,12 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
+	app.Post("/pay/escrow", Middleware.JWT_Handler(), Controller.PayToEscrow(db))
+
+	app.Post("/pay/release", Middleware.JWT_Handler(), Controller.ReleaseToDriver(db))
+
+	app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
+
 	admin := app.Group("/admin", Middleware.JWT_Handler(), Middleware.AdminOnly())
 
 	admin.Get("/reports", Controller.GetAllReports(db))
