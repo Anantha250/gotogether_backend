@@ -77,35 +77,35 @@ func ConfirmTopUp(db *gorm.DB) fiber.Handler {
     }
 }
 
-func Pay(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(uint)
+// func Pay(db *gorm.DB) fiber.Handler {
+// 	return func(c *fiber.Ctx) error {
+// 		userID := c.Locals("user_id").(uint)
 
-		var body struct {
-			Amount int64 `json:"amount"`
-		}
-		if err := c.BodyParser(&body); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
-		}
+// 		var body struct {
+// 			Amount int64 `json:"amount"`
+// 		}
+// 		if err := c.BodyParser(&body); err != nil {
+// 			return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
+// 		}
 
-		var user models.User
-		if err := db.First(&user, userID).Error; err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
-		}
+// 		var user models.User
+// 		if err := db.First(&user, userID).Error; err != nil {
+// 			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
+// 		}
 
-		if user.Balance < body.Amount {
-			return c.Status(400).JSON(fiber.Map{"error": "Insufficient balance"})
-		}
+// 		if user.Balance < body.Amount {
+// 			return c.Status(400).JSON(fiber.Map{"error": "Insufficient balance"})
+// 		}
 
-		user.Balance -= body.Amount
-		db.Save(&user)
+// 		user.Balance -= body.Amount
+// 		db.Save(&user)
 
-		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.Payment, Status: "success"}
-		db.Create(&tx)
+// 		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.Payment, Status: "success"}
+// 		db.Create(&tx)
 
-		return c.JSON(fiber.Map{"message": "Payment success", "balance": user.Balance})
-	}
-}
+// 		return c.JSON(fiber.Map{"message": "Payment success", "balance": user.Balance})
+// 	}
+// }
 
 func Withdraw(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {

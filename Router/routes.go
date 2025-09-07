@@ -47,7 +47,7 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Post("/topup/confirm", Middleware.JWT_Handler(), Controller.ConfirmTopUp(db))
 
-	app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
+	// app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
@@ -57,15 +57,13 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
 
-	admin := app.Group("/admin", Middleware.JWT_Handler(), Middleware.AdminOnly())
+	app.Get("/admin/reports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
 
-	admin.Get("/reports", Controller.GetAllReports(db))
+	app.Put("/admin/reports/:id/resolve", Middleware.JWT_Handler(), Controller.ResolveReport(db))
 
-	admin.Post("/reports/:id/resolve", Controller.ResolveReport(db))
+	app.Put("/admin/users/:id/ban", Middleware.JWT_Handler(), Controller.BanUser(db))
 
-	admin.Post("/users/:id/ban", Controller.BanUser(db))
-
-	admin.Post("/users/:id/unban", Controller.UnbanUser(db))
+	app.Put("/admin/users/:id/unban", Middleware.JWT_Handler(), Controller.UnbanUser(db))
 
 	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
 
