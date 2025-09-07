@@ -114,8 +114,6 @@ func Logout(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Logged out successfully"})
 }
 
-// funcs
-
 func CreateUser(db *gorm.DB, user *Model.User) error {
 	password_hashed, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 	if err != nil {
