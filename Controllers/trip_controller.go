@@ -31,14 +31,13 @@ func CompleteTrip(db *gorm.DB) fiber.Handler {
             return c.Status(500).JSON(fiber.Map{"error": "Escrow not found"})
         }
 
-        fee := int64(float64(trip.Amount) * 0.2)       // 20% platform fee
+        fee := int64(float64(trip.Amount) * 0.2)
         driverAmount := trip.Amount - float64(fee)
 
         if escrow.Balance < trip.Amount {
             return c.Status(400).JSON(fiber.Map{"error": "Escrow balance insufficient"})
         }
 
-        // 6. จ่ายเงิน
         escrow.Balance -= trip.Amount
         db.Save(&escrow)
 
@@ -49,7 +48,6 @@ func CompleteTrip(db *gorm.DB) fiber.Handler {
         driver.Balance += int64(driverAmount)
         db.Save(&driver)
 
-        // 7. อัปเดต trip status
         trip.Status = "completed"
         db.Save(&trip)
 
