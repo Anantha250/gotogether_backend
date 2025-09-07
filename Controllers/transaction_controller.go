@@ -77,7 +77,6 @@ func ConfirmTopUp(db *gorm.DB) fiber.Handler {
     }
 }
 
-
 func Pay(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
