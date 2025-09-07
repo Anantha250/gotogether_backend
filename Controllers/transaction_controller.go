@@ -37,7 +37,7 @@ func CreateTopUp(db *gorm.DB) fiber.Handler {
 
         return c.JSON(fiber.Map{
             "message": "Scan this QR to complete top-up",
-            "qr_code": qrBase64, // frontend สามารถ render เป็น <img src="data:image/png;base64,...."/>
+            "qr_code": qrBase64, 
             "transaction_id": txn.ID,
         })
     }
