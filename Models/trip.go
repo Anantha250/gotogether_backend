@@ -1,21 +1,33 @@
 package models
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type Trip struct {
     gorm.Model
-    PassengerID  uint    `json:"passenger_id"`
-	Passenger   User    `gorm:"foreignKey:PassengerID"`
-    DriverID uint    `json:"driver_id"`
-	Driver   User    `gorm:"foreignKey:DriverID"`
-    Amount   float64 `json:"amount"`
-    Status   string  `json:"status"`
+    PassengerID *uint `json:"passenger_id"`
+    Passenger   User  `gorm:"foreignKey:PassengerID"`
 
-    // เพิ่มทีหลัง
-    // StartLat   float64 `json:"start_lat"`
-    // StartLng   float64 `json:"start_lng"`
-    // EndLat     float64 `json:"end_lat"`
-    // EndLng     float64 `json:"end_lng"`
-    // DistanceKm float64 `json:"distance_km"`
-    // Duration   int     `json:"duration_sec"` // เวลาประมาณเป็นวินาที
+    DriverID    uint  `json:"driver_id"`
+    Driver      User  `gorm:"foreignKey:DriverID"`
+
+
+    PathID      uint  `json:"path_id"`
+    Path        Path  `gorm:"foreignKey:PathID"`
+
+
+    Amount      float64 `json:"amount"`
+    Status      string  `json:"status"`
+    CarType     string  `json:"car_type"`
+    Capacity    int     `json:"capacity"`
+
+    DistanceKm  float64 `json:"distance_km"`
+    DurationSec int     `json:"duration_sec"`
+
+    ScheduledStartTime time.Time `json:"scheduled_start_time"`
+
+    Reservations []Reservation `gorm:"foreignKey:TripID"`
 }

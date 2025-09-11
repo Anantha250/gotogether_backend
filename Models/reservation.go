@@ -5,13 +5,13 @@ import (
 )
 
 type Reservation struct {
-	gorm.Model
-	//ID pk
-	CustomerID uint `json:"customer_id"`
-	TripID     uint `json:"trip_id"`
-	Seats      uint `json:"seats"`
-	Price      uint `json:"price"`
-
-	Trip     Trip `gorm:"foreignKey:TripID"`
-	Customer User `gorm:"foreignKey:CustomerID"`
+    gorm.Model
+    TripID  uint   `json:"trip_id"`
+    PassengerID uint   `json:"passenger_id"`
+    Seats   int    `json:"seats"` 
+    Status  string `json:"status"`  
+    EscrowStatus  string `json:"escrow_status"` // "pending", "released_to_driver", "refunded"
+    Amount  float64 `json:"amount"`
+    Trip    Trip   `gorm:"foreignKey:TripID"`
+    Passenger User `gorm:"foreignKey:PassengerID"`
 }

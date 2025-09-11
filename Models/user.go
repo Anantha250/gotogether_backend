@@ -14,6 +14,7 @@ const (
 
 type User struct {
 	gorm.Model
+	ID 	uint   `json:"id" gorm:"primaryKey"`
 	Name     string `json:"name"`
 	Email    string `json:"email" gorm:"uniqueIndex"`
 	Password string `json:"password,omitempty"`
@@ -21,7 +22,7 @@ type User struct {
 	Role     Role   `json:"role"`
 	IsBanned bool   `json:"is_banned"`
 
-	DriverProfile Driver `json:"driver_profile" gorm:"foreignKey:UserID"`
+	// DriverProfile Driver `json:"driver_profile" gorm:"foreignKey:UserID"`
 }
 
 func FindUserByEmail(db *gorm.DB, email string) (*User, error) {
