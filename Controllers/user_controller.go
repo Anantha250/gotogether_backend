@@ -37,6 +37,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		Email:    req.Email,
 		Password: req.Password,
 		Name:     req.Name,
+		Role:    Model.RoleUser,
 	})
 
 	if err != nil {
@@ -84,7 +85,7 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		HTTPOnly: true,
 		Expires:  time.Now().Add(time.Hour * 24),
 	})
-	return c.JSON(fiber.Map{"user": selected_user.Name})
+	return c.JSON(fiber.Map{"user": selected_user.Name + " logged in successfully", "token": tokenString})
 }
 
 func Profile(c *fiber.Ctx, db *gorm.DB) error {

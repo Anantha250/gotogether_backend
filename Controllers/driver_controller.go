@@ -2,59 +2,90 @@
 package Controller
 
 import (
-    "Softdev_Backend/models"
-    "github.com/gofiber/fiber/v2"
-    "gorm.io/gorm"
+	"Softdev_Backend/models"
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 type DriverRequest struct {
-    VehicleType    string `json:"vehicle_type"`
-    LicensePlate   string `json:"license_plate"`
     DrivingLicense string `json:"driving_license"`
+
+    VehicleType  string `json:"vehicle_type"`
+    ModelVehicle string `json:"model_vehicle"`
+    LicensePlate string `json:"license_plate"`
+    Seats        int    `json:"seats"`
+    Description  string `json:"description"`
 }
 
 func ApplyDriver(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        userID := c.Locals("user_id").(uint)
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
 
-        var body DriverRequest
-        if err := c.BodyParser(&body); err != nil {
-            return c.Status(400).JSON(fiber.Map{"error": "Invalid request"})
-        }
+		var body DriverRequest
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
+		}
 
-		if body.VehicleType == "" || body.LicensePlate == "" || body.DrivingLicense == "" {
-            return c.Status(400).JSON(fiber.Map{"error": "All fields are required"})
-        }
+		if body.DrivingLicense == "" || body.VehicleType == "" || body.LicensePlate == "" || body.ModelVehicle == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "DrivingLicense, VehicleType, LicensePlate, and ModelVehicle are required"})
+		}
+		
+		var user models.User
+		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.First(&user, userID).Error; err != nil {
+				return errors.New("user not found")
+			}
 
-        var user models.User
-        if err := db.First(&user, userID).Error; err != nil {
-            return c.Status(404).JSON(fiber.Map{"error": "User not found"})
-        }
+			if user.Role == "driver" {
+				return errors.New("user is already a driver")
+			}
 
-        if user.Role == "driver" {
-            return c.JSON(fiber.Map{"message": "Already a driver"})
-        }
+			driver := models.Driver{
+				UserID:         userID,
+				DrivingLicense: body.DrivingLicense,
+			}
+			if err := tx.Create(&driver).Error; err != nil {
+				return errors.New("failed to create driver profile")
+			}
 
-        driver := models.Driver{
-            UserID:         user.ID,
-            VehicleType:    body.VehicleType,
-            LicensePlate:   body.LicensePlate,
-            DrivingLicense: body.DrivingLicense,
-        }
+			vehicle := models.DriverVehicle{
+				DriverID:     driver.ID,
+				VehicleType:  body.VehicleType,
+				ModelVehicle: body.ModelVehicle,
+				LicensePlate: body.LicensePlate,
+				Seats:        body.Seats,
+				Description:  body.Description,
+			}
+			if err := tx.Create(&vehicle).Error; err != nil {
+				return errors.New("failed to create vehicle profile, license plate might already exist")
+			}
 
-        if err := db.Create(&driver).Error; err != nil {
-            return c.Status(500).JSON(fiber.Map{"error": "Failed to create driver profile"})
-        }
+			user.Role = "driver"
+			if err := tx.Save(&user).Error; err != nil {
+				return errors.New("failed to update user role")
+			}
 
-        user.Role = "driver"
-        if err := db.Save(&user).Error; err != nil {
-            return c.Status(500).JSON(fiber.Map{"error": "Failed to update user role"})
-        }
+			return nil
+		})
 
-        return c.JSON(fiber.Map{
-            "message": "Driver profile created successfully",
-            "role":    user.Role,
-            "driver":  driver,
-        })
-    }
+		if err != nil {
+			if err.Error() == "user not found" {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+			}
+			if err.Error() == "user is already a driver" {
+				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+		}
+		var finalDriverData models.Driver
+		db.Preload("Vehicles").First(&finalDriverData, "user_id = ?", userID)
+		
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"message": "Driver application successful!",
+			"role":    user.Role,
+			"driver":  finalDriverData,
+		})
+	}
 }

@@ -51,11 +51,11 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
-	app.Post("/pay/escrow", Middleware.JWT_Handler(), Controller.PayToEscrow(db))
+	// app.Post("/pay/escrow", Middleware.JWT_Handler(), Controller.PayToEscrow(db))
 
-	app.Post("/pay/release", Middleware.JWT_Handler(), Controller.ReleaseToDriver(db))
+	// app.Post("/pay/release", Middleware.JWT_Handler(), Controller.ReleaseToDriver(db))
 
-	app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
+	// app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
 
 	app.Get("/admin/reports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
 
@@ -66,6 +66,18 @@ func Route(db *gorm.DB) *fiber.App {
 	app.Put("/admin/users/:id/unban", Middleware.JWT_Handler(), Controller.UnbanUser(db))
 
 	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
+
+	trip := app.Group("/trips", Middleware.JWT_Handler())
+	{
+		trip.Post("/create", Controller.CreateTrip(db))
+		trip.Get("/view", Controller.GetALLTrips(db))
+		trip.Get("view/:id", Controller.GetTripByID(db))
+		trip.Put("/:id/book", Controller.BookTrip(db))
+		trip.Post("/reservations/:id/confirm", Controller.ConfirmReservation(db))
+		trip.Post("/confirm/:id/driver", Controller.DriverMarkTripAsCompleted(db))
+		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
+		trip.Post("/cancel/:id", Controller.CancelTrip(db))
+	}
 
 	return app
 }
