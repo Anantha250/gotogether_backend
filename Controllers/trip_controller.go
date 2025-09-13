@@ -145,7 +145,7 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 		}
 		
 		var resultTrip models.Trip
-		err = db.Preload("Path.Locations").Preload("Driver").Preload("Passenger").First(&resultTrip, trip.ID).Error
+		err = db.Preload("Path.Locations").Preload("Driver").First(&resultTrip, trip.ID).Error
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve the created trip"})
 		}
@@ -175,18 +175,23 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 
 		var trip models.Trip
 
-		err = db.Preload("Path.Locations").Preload("Driver").Preload("Passenger").First(&trip, tripID).Error
+		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
+			return db.Preload("Locations")
+		}).Preload("Driver").Preload("Reservations", func(db *gorm.DB) *gorm.DB {
+
+			return db.Where("status = ? OR status = ?", "confirmed", "completed").Preload("Passenger")
+		}).First(&trip, tripID).Error
+
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
 			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()}) // เพิ่ม error.Error() เพื่อ debug ได้ง่ายขึ้น
 		}
 
 		return c.JSON(trip)
 	}
 }
-
 
 func BookTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -198,7 +203,7 @@ func BookTrip(db *gorm.DB) fiber.Handler {
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var trip models.Trip
-			if err := tx.Preload("Driver").First(&trip, tripID).Error; err != nil {
+			if err := tx.Preload("Driver").Preload("Reservations", "passenger_id = ? AND status != ?", passengerID, "cancelled").First(&trip, tripID).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return errors.New("trip not found")
 				}
@@ -208,14 +213,20 @@ func BookTrip(db *gorm.DB) fiber.Handler {
 			if trip.DriverID == passengerID {
 				return errors.New("you cannot book your own trip")
 			}
+
+            if len(trip.Reservations) > 0 {
+                return errors.New("you already have an active reservation for this trip")
+            }
+
+
 			if trip.Status != "available" {
-				return errors.New("this trip is no longer available")
+				return errors.New("this trip is no longer available for booking")
 			}
+
 			if trip.Capacity <= 0 {
 				return errors.New("this trip is full")
 			}
 
-			// ต้องจองก่อนเวลาเริ่มทริปอย่างน้อย 30 นาที
 			if trip.ScheduledStartTime.Before(time.Now().Add(30 * time.Minute)) {
 				return errors.New("booking must be made at least 30 minutes before the trip starts")
 			}
@@ -224,7 +235,7 @@ func BookTrip(db *gorm.DB) fiber.Handler {
 			if err := tx.First(&passenger, passengerID).Error; err != nil {
 				return errors.New("passenger not found")
 			}
-			if passenger.Balance < int64(trip.Amount) {
+			if float64(passenger.Balance) < trip.Amount { 
 				return errors.New("insufficient balance")
 			}
 			
@@ -243,34 +254,48 @@ func BookTrip(db *gorm.DB) fiber.Handler {
 			if err := tx.Create(&reservation).Error; err != nil {
 				return errors.New("failed to create reservation")
 			}
+			reservationID := reservation.ID
 			
 			trip.Capacity -= 1
+
 			if trip.Capacity == 0 {
-				trip.Status = "booked"
+				trip.Status = "booked" 
 			} else {
-                trip.Status = "booked" 
-            }
-            
-            trip.PassengerID = &passengerID 
-            
+				trip.Status = "available" 
+			}
+			
 			if err := tx.Save(&trip).Error; err != nil {
 				return errors.New("failed to update trip status")
 			}
+
+			c.Locals("reservation_id", reservationID)
 
 			return nil
 		})
 
 		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+			}
+			if err.Error() == "you cannot book your own trip" || 
+			   err.Error() == "this trip is no longer available for booking" ||
+			   err.Error() == "this trip is full" ||
+			   err.Error() == "booking must be made at least 30 minutes before the trip starts" ||
+			   err.Error() == "insufficient balance" ||
+			   err.Error() == "you already have an active reservation for this trip" {
+				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip booked successfully! Funds are held in escrow.", "trip_id": tripID})
+		reservationID := c.Locals("reservation_id")
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip booked successfully! Funds are held in escrow.", "reservation_id": reservationID}) // ควร return reservation_id
 	}
 }
 
 func ConfirmReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		driverUserID := c.Locals("user_id").(uint)
+		driverUserID := c.Locals("user_id").(uint) 
 		
 		reservationID, err := c.ParamsInt("id") 
 		if err != nil {
@@ -280,9 +305,6 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 		var req DriverConfirmationRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
-		}
-		if err := validate.Struct(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
 		}
 
 		var reservation models.Reservation
@@ -302,44 +324,43 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 				return errors.New("this reservation is not in a pending confirmation state")
 			}
 
-			var tripToUpdate models.Trip 
+            var tripToUpdate models.Trip 
             if err := tx.First(&tripToUpdate, reservation.TripID).Error; err != nil {
                 return errors.New("failed to find associated trip")
             }
 
-			switch req.Action {
-case "confirm":
-
-				reservation.Status = "confirmed"
-
-                if tripToUpdate.Capacity == 0 {
-                    tripToUpdate.PassengerID = &reservation.PassengerID
-                    tripToUpdate.Status = "booked" 
-                } else {
-                    tripToUpdate.Status = "booked" 
-                }
-
-			case "reject":
-
-				reservation.Status = "rejected"
-				reservation.EscrowStatus = "refunded" 
-                
-                var passenger models.User
-                if err := tx.First(&passenger, reservation.PassengerID).Error; err != nil {
+            var passengerToUpdate models.User
+            if req.Action == "reject" {
+                if err := tx.First(&passengerToUpdate, reservation.PassengerID).Error; err != nil {
                     return errors.New("passenger not found for refund")
                 }
-				passenger.Balance += int64(reservation.Amount)
-                if err := tx.Save(&passenger).Error; err != nil {
-                    return errors.New("failed to refund passenger after rejection")
+            }
+
+
+			switch req.Action {
+			case "confirm":
+				reservation.Status = "confirmed"
+                if tripToUpdate.Status == "available" {
+                    tripToUpdate.Status = "booked"
                 }
 
-                tripToUpdate.Capacity += 1
-                if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
-                    tripToUpdate.Status = "available" 
-                }
-                if tripToUpdate.PassengerID != nil && *tripToUpdate.PassengerID == reservation.PassengerID {
-                    tripToUpdate.PassengerID = nil
-                }
+
+			case "reject":
+				reservation.Status = "rejected"
+				reservation.EscrowStatus = "refunded" 
+				
+				passengerToUpdate.Balance += int64(reservation.Amount)
+				if err := tx.Save(&passengerToUpdate).Error; err != nil {
+					return errors.New("failed to refund passenger after rejection")
+				}
+
+				tripToUpdate.Capacity += 1
+				if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
+					tripToUpdate.Status = "available" 
+				}
+
+			default:
+				return errors.New("invalid action specified")
 			}
 
 
@@ -347,14 +368,22 @@ case "confirm":
 				return errors.New("failed to update reservation status")
 			}
 
-            if err := tx.Save(&tripToUpdate).Error; err != nil {
-                return errors.New("failed to update trip after confirmation/rejection")
-            }
+			if err := tx.Save(&tripToUpdate).Error; err != nil {
+				return errors.New("failed to update trip after confirmation/rejection")
+			}
 
 			return nil
 		})
 
 		if err != nil {
+            if errors.Is(err, gorm.ErrRecordNotFound) {
+                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+            }
+            if err.Error() == "unauthorized: only the trip driver can confirm/reject this reservation" ||
+               err.Error() == "this reservation is not in a pending confirmation state" ||
+               err.Error() == "invalid action specified" {
+                return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+            }
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
@@ -374,13 +403,10 @@ func DriverMarkTripAsCompleted(db *gorm.DB) fiber.Handler {
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
 		}
-		if err := validate.Struct(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
-		}
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var trip models.Trip
-			if err := tx.Preload("Path.Locations").First(&trip, tripID).Error; err != nil { 
+			if err := tx.Preload("Path.Locations").Preload("Reservations", "status = ?", "confirmed").First(&trip, tripID).Error; err != nil { 
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return errors.New("trip not found")
 				}
@@ -390,24 +416,30 @@ func DriverMarkTripAsCompleted(db *gorm.DB) fiber.Handler {
 			if trip.DriverID != driverUserID {
 				return errors.New("unauthorized: only the trip driver can mark this trip as completed")
 			}
+
+			if trip.Status != "booked" && trip.Status != "in_progress" { 
+				return errors.New("trip cannot be marked as completed in its current status")
+			}
+
+			if len(trip.Path.Locations) == 0 {
+				return errors.New("trip has no defined locations")
+			}
+			endLocation := trip.Path.Locations[len(trip.Path.Locations)-1] 
+
+			distance := Haversine(req.CurrentLat, req.CurrentLng, endLocation.Lat, endLocation.Lng)
+			
+			const toleranceKm = 0.1 
+			if distance > toleranceKm {
+				return errors.New("driver is not close enough to the destination to mark trip as completed")
+			}
+
+
+            if len(trip.Reservations) > 0 {
+                trip.Status = "pending_passenger_confirmation"
+            } else {
+                trip.Status = "completed"
+            }
             
-            if trip.Status != "booked" {
-                return errors.New("trip cannot be marked as completed in its current status")
-            }
-
-            if len(trip.Path.Locations) == 0 {
-                return errors.New("trip has no defined locations")
-            }
-            endLocation := trip.Path.Locations[len(trip.Path.Locations)-1] 
-
-            distance := Haversine(req.CurrentLat, req.CurrentLng, endLocation.Lat, endLocation.Lng)
-            
-            const toleranceKm = 0.1 
-            if distance > toleranceKm {
-                return errors.New("driver is not close enough to the destination to mark trip as completed")
-            }
-
-			trip.Status = "pending_passenger_confirmation" 
 			if err := tx.Save(&trip).Error; err != nil {
 				return errors.New("failed to update trip status to pending_passenger_confirmation")
 			}
@@ -416,13 +448,21 @@ func DriverMarkTripAsCompleted(db *gorm.DB) fiber.Handler {
 		})
 
 		if err != nil {
+            if errors.Is(err, gorm.ErrRecordNotFound) {
+                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+            }
+            if err.Error() == "unauthorized: only the trip driver can mark this trip as completed" ||
+               err.Error() == "trip cannot be marked as completed in its current status" ||
+               err.Error() == "trip has no defined locations" ||
+               err.Error() == "driver is not close enough to the destination to mark trip as completed" {
+                return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+            }
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip marked as completed by driver. Waiting for passenger confirmation."})
 	}
 }
-
 
 
 func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
@@ -437,195 +477,271 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
 		}
-		if err := validate.Struct(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
-		}
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var trip models.Trip
-            // Preload Path.Locations เพื่อดึงจุดปลายทางมาเปรียบเทียบ
-			if err := tx.Preload("Path.Locations").First(&trip, tripID).Error; err != nil {
+			if err := tx.Preload("Path.Locations").Preload("Driver").Preload("Reservations", "status = ? AND passenger_id = ?", "confirmed", passengerUserID).First(&trip, tripID).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return errors.New("trip not found")
 				}
 				return err
 			}
 
-            if trip.PassengerID == nil || *trip.PassengerID != passengerUserID {
-                return errors.New("unauthorized: you are not the passenger of this trip")
+            if len(trip.Reservations) == 0 {
+                return errors.New("unauthorized: you do not have an active reservation for this trip")
             }
+            passengerReservation := trip.Reservations[0]
 
-            if trip.Status != "pending_passenger_confirmation" {
-                return errors.New("trip is not in a state to confirm arrival")
-            }
-
-            //ตรวจสอบพิกัดGPS
-            if len(trip.Path.Locations) == 0 {
-                return errors.New("trip has no defined locations")
-            }
-            endLocation := trip.Path.Locations[len(trip.Path.Locations)-1] // จุดปลายทางสุดท้าย
-
-            // คำนวณระยะห่างระหว่างพิกัด Passenger กับจุดปลายทาง
-            distance := Haversine(req.CurrentLat, req.CurrentLng, endLocation.Lat, endLocation.Lng)
-            
-            // กำหนดขอบเขตการยอมรับของแอพเรา
-            const toleranceKm = 0.1
-            if distance > toleranceKm {
-                return errors.New("you are not close enough to the destination to confirm arrival")
-            }
-
-			var reservation models.Reservation
-			if err := tx.Where("trip_id = ? AND passenger_id = ? AND status = ? AND escrow_status = ?", tripID, passengerUserID, "confirmed", "pending").First(&reservation).Error; err != nil {
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return errors.New("no active pending reservation found for this passenger on this trip")
-				}
-				return errors.New("failed to find pending reservation")
+			if trip.Status != "pending_passenger_confirmation" {
+				return errors.New("trip is not in a state to confirm arrival")
 			}
 
-			var driver models.User
-			if err := tx.First(&driver, trip.DriverID).Error; err != nil {
-				return errors.New("driver not found for payout")
+			if len(trip.Path.Locations) == 0 {
+				return errors.New("trip has no defined locations")
 			}
-            
-			driver.Balance += int64(reservation.Amount)
+			endLocation := trip.Path.Locations[len(trip.Path.Locations)-1] 
+
+			distance := Haversine(req.CurrentLat, req.CurrentLng, endLocation.Lat, endLocation.Lng)
+			
+			const toleranceKm = 0.1
+			if distance > toleranceKm {
+				return errors.New("you are not close enough to the destination to confirm arrival")
+			}
+
+            if passengerReservation.EscrowStatus != "pending" {
+                return errors.New("this reservation's funds have already been handled")
+            }
+            if passengerReservation.Status != "confirmed" {
+                return errors.New("this reservation is not confirmed")
+            }
+
+
+			driver := trip.Driver
+			driver.Balance += int64(passengerReservation.Amount) 
 			if err := tx.Save(&driver).Error; err != nil {
 				return errors.New("failed to credit balance to driver")
 			}
 
-			reservation.EscrowStatus = "released_to_driver"
-			if err := tx.Save(&reservation).Error; err != nil {
+			passengerReservation.EscrowStatus = "released_to_driver"
+            passengerReservation.Status = "completed"
+			if err := tx.Save(&passengerReservation).Error; err != nil {
 				return errors.New("failed to update reservation escrow status")
 			}
 
-			trip.Status = "completed"
-			if err := tx.Save(&trip).Error; err != nil {
-				return errors.New("failed to update trip status to completed")
-			}
-
-			return nil
-		})
-
-		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
-		}
-
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Arrival confirmed and funds released to driver!"})
-	}
-}
-
-
-func CancelTrip(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(uint) 
-		
-		reservationID, err := c.ParamsInt("id") 
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid reservation ID"})
-		}
-
-		err = db.Transaction(func(tx *gorm.DB) error {
-			var reservation models.Reservation
-			if err := tx.Preload("Trip").Preload("Trip.Driver").Preload("Passenger").First(&reservation, reservationID).Error; err != nil {
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return errors.New("reservation not found")
-				}
-				return errors.New("database error while finding reservation")
-			}
-
-            if reservation.Trip.ID == 0 { 
-                return errors.New("associated trip not found for this reservation")
+            var remainingPendingReservations []models.Reservation
+            if err := tx.Where("trip_id = ? AND status = ? AND escrow_status = ?", tripID, "confirmed", "pending").Find(&remainingPendingReservations).Error; err != nil {
+                return errors.New("failed to check for remaining pending reservations")
             }
 
-			if reservation.PassengerID != userID && reservation.Trip.DriverID != userID {
-				return errors.New("unauthorized: you can only cancel your own booking or trip")
-			}
-
-			if reservation.Status == "cancelled" {
-				return errors.New("this reservation has already been cancelled")
-			}
-			if reservation.EscrowStatus == "released_to_driver" {
-				return errors.New("cannot cancel, funds have already been released to the driver")
-			}
-
-			if reservation.Trip.Status == "completed" || reservation.Trip.Status == "pending_passenger_confirmation" {
-				return errors.New("cannot cancel, trip has already been completed or is awaiting passenger's arrival confirmation")
-			}
-			
-            refundAmount := 0.0
-            
-            isPassengerCancel := (reservation.PassengerID == userID)
-            isDriverCancel := (reservation.Trip.DriverID == userID)
-
-            now := time.Now()
-
-            if isDriverCancel {
-                refundAmount = reservation.Amount 
-
-            } else if isPassengerCancel {
-                if reservation.CreatedAt.Add(30 * time.Minute).After(now) {
-                    refundAmount = reservation.Amount 
-                } else {
-
-                    refundAmount = reservation.Amount * 0.5 
-                    
-                    driver := reservation.Trip.Driver 
-					driver.Balance += int64(reservation.Amount - refundAmount)
-					if err := tx.Save(&driver).Error; err != nil {
-						return errors.New("failed to compensate driver for passenger's late cancellation")
-					}
+            if len(remainingPendingReservations) == 0 {
+                trip.Status = "completed"
+                if err := tx.Save(&trip).Error; err != nil {
+                    return errors.New("failed to update trip status to completed")
                 }
             }
-            
-			if refundAmount > 0 {
-				passenger := reservation.Passenger 
-				passenger.Balance += int64(refundAmount)
-				if err := tx.Save(&passenger).Error; err != nil {
-					return errors.New("failed to refund passenger")
-				}
-			}
-
-			reservation.Status = "cancelled"
-			if refundAmount == reservation.Amount {
-				reservation.EscrowStatus = "refunded"
-			} else if refundAmount > 0 && refundAmount < reservation.Amount {
-                reservation.EscrowStatus = "partially_refunded"
-            } else { 
-                reservation.EscrowStatus = "no_refund" 
-            }
-			
-			if err := tx.Save(&reservation).Error; err != nil {
-				return errors.New("failed to update reservation status")
-			}
-            
-            var tripToUpdate models.Trip
-            if err := tx.First(&tripToUpdate, reservation.TripID).Error; err != nil {
-                return errors.New("failed to find associated trip to update")
-            }
-            
-            tripToUpdate.Capacity += 1 
-
-            if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
-                tripToUpdate.Status = "available"
-            }
-
-            if tripToUpdate.PassengerID != nil && *tripToUpdate.PassengerID == reservation.PassengerID {
-                tripToUpdate.PassengerID = nil
-            }
-
-            if err := tx.Save(&tripToUpdate).Error; err != nil {
-                return errors.New("failed to update trip after cancellation")
-            }
 
 			return nil
 		})
 
 		if err != nil {
+            if errors.Is(err, gorm.ErrRecordNotFound) {
+                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+            }
+            if err.Error() == "unauthorized: you do not have an active reservation for this trip" ||
+               err.Error() == "trip is not in a state to confirm arrival" ||
+               err.Error() == "trip has no defined locations" ||
+               err.Error() == "you are not close enough to the destination to confirm arrival" ||
+               err.Error() == "no active pending reservation found for this passenger on this trip" ||
+               err.Error() == "this reservation's funds have already been handled" ||
+               err.Error() == "this reservation is not confirmed" {
+                return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+            }
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Reservation cancelled successfully."})
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Arrival confirmed and funds released to driver for your reservation!"})
 	}
 }
+
+// func CancelTrip(db *gorm.DB) fiber.Handler {
+// 	return func(c *fiber.Ctx) error {
+// 		userID := c.Locals("user_id").(uint) 
+		
+// 		reservationID, err := c.ParamsInt("id") 
+// 		if err != nil {
+// 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid reservation ID"})
+// 		}
+
+// 		err = db.Transaction(func(tx *gorm.DB) error {
+// 			var reservation models.Reservation
+//             // Preload ข้อมูลทั้งหมดที่จำเป็น: Trip, Driver ของ Trip, Path ของ Trip พร้อม Locations, และ Passenger ของ Reservation
+// 			if err := tx.Preload("Trip.Driver").Preload("Trip.Path.Locations").Preload("Passenger").First(&reservation, reservationID).Error; err != nil {
+// 				if errors.Is(err, gorm.ErrRecordNotFound) {
+// 					return errors.New("reservation not found")
+// 				}
+// 				return errors.New("database error while finding reservation")
+// 			}
+
+//             // ตรวจสอบว่า Trip ถูก Preload มาถูกต้องและมีข้อมูลครบถ้วน
+//             if reservation.Trip.ID == 0 { 
+//                 return errors.New("associated trip not found for this reservation")
+//             }
+//             if reservation.Trip.Path.ID == 0 || len(reservation.Trip.Path.Locations) == 0 {
+//                 return errors.New("associated trip's path or locations not found")
+//             }
+
+
+// 			// ตรวจสอบสิทธิ์: ผู้ยกเลิกต้องเป็น Passenger ของ Reservation หรือ Driver ของ Trip
+// 			if reservation.PassengerID != userID && reservation.Trip.DriverID != userID {
+// 				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized: you can only cancel your own booking or trip"})
+// 			}
+
+// 			// ตรวจสอบสถานะที่ไม่สามารถยกเลิกได้
+// 			if reservation.Status == "cancelled" {
+// 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "this reservation has already been cancelled"})
+// 			}
+// 			if reservation.EscrowStatus == "released_to_driver" {
+// 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "cannot cancel, funds have already been released to the driver"})
+// 			}
+//             // Trip ที่เสร็จสิ้นแล้ว หรือกำลังรอ Passenger ยืนยัน ไม่สามารถยกเลิกได้
+// 			if reservation.Trip.Status == "completed" || reservation.Trip.Status == "pending_passenger_confirmation" {
+// 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "cannot cancel, trip has already been completed or is awaiting passenger's arrival confirmation"})
+// 			}
+//             // หาก Trip เริ่มเดินทางแล้ว (in_progress) ก็ไม่ควรยกเลิกได้
+//             if reservation.Trip.Status == "in_progress" {
+//                 return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "cannot cancel, trip is currently in progress"})
+//             }
+
+// 			// --- เตรียมการคำนวณการคืนเงิน ---
+//             refundAmount := 0.0 // จำนวนเงินที่จะคืนให้ Passenger
+            
+//             isPassengerCancel := (reservation.PassengerID == userID)
+//             isDriverCancel := (reservation.Trip.DriverID == userID)
+
+//             now := time.Now()
+            
+//             // ใช้เพื่ออ้างอิงถึง Trip ที่จะอัปเดตสถานะ
+//             var tripToUpdate models.Trip
+//             if err := tx.First(&tripToUpdate, reservation.TripID).Error; err != nil {
+//                 return errors.New("failed to find associated trip to update")
+//             }
+
+
+//             if isDriverCancel {
+//                 // Policy: Driver ยกเลิก -> คืนเงินให้ Passenger เต็มจำนวนเสมอ
+//                 refundAmount = reservation.Amount 
+                
+//                 // *** กรณีพิเศษ: Driver ยกเลิกหลัง 30 นาทีสุดท้ายก่อน ScheduledStartTime ***
+//                 thresholdTime := tripToUpdate.ScheduledStartTime.Add(-30 * time.Minute)
+                
+//                 if now.After(thresholdTime) && now.Before(tripToUpdate.ScheduledStartTime) {
+//                     // สร้าง Emergency Trip Request
+//                     startLoc := reservation.Trip.Path.Locations[0]
+//                     endLoc := reservation.Trip.Path.Locations[len(reservation.Trip.Path.Locations)-1]
+
+// 					emergencyRequest := models.EmergencyTripRequest{
+// 						PassengerID:    reservation.PassengerID,
+// 						OriginalTripID: &reservation.TripID,
+// 						StartLocation:  models.LatLng{Lat: startLoc.Lat, Lng: startLoc.Lng},
+// 						EndLocation:    models.LatLng{Lat: endLoc.Lat, Lng: endLoc.Lng},
+// 						Amount:         reservation.Amount,
+// 						Status:         "pending",
+// 						RequestedTime:  now,
+// 						ExpiresAt:      now.Add(5 * time.Minute),
+// 					}
+// 					if err := tx.Create(&emergencyRequest).Error; err != nil {
+// 						return errors.New("failed to create emergency trip request")
+// 					}
+//                 }
+                
+//                 tripToUpdate.Status = "cancelled" 
+
+//             } else if isPassengerCancel {
+//                 cancellationThreshold := tripToUpdate.ScheduledStartTime.Add(-30 * time.Minute)
+
+//                 if now.After(cancellationThreshold) && now.Before(tripToUpdate.ScheduledStartTime) {
+//                     refundAmount = reservation.Amount * 0.5 
+                    
+//                     driver := reservation.Trip.Driver 
+// 					driver.Balance += int64(reservation.Amount - refundAmount)
+//                     if err := tx.Save(&driver).Error; err != nil {
+//                         return errors.New("failed to compensate driver for passenger's late cancellation")
+//                     }
+//                 } else if now.Before(cancellationThreshold) {
+//                     refundAmount = reservation.Amount 
+//                 } else {
+//                     refundAmount = 0.0
+
+//                     driver := reservation.Trip.Driver 
+// 					driver.Balance += int64(reservation.Amount)
+//                     if err := tx.Save(&driver).Error; err != nil {
+//                         return errors.New("failed to compensate driver for passenger's post-start cancellation")
+//                     }
+//                 }
+                
+//                 tripToUpdate.Capacity += 1 
+
+
+//                 if tripToUpdate.PassengerID != nil && *tripToUpdate.PassengerID == reservation.PassengerID {
+//                     tripToUpdate.PassengerID = nil
+//                 }
+
+//                 if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
+//                     tripToUpdate.Status = "available"
+//                 }
+//             }
+            
+
+// 			if refundAmount > 0 {
+// 				passenger := reservation.Passenger 
+// 				passenger.Balance += int64(refundAmount)
+// 				if err := tx.Save(&passenger).Error; err != nil {
+// 					return errors.New("failed to refund passenger")
+// 				}
+// 			}
+
+// 			reservation.Status = "cancelled"
+// 			if refundAmount == reservation.Amount {
+// 				reservation.EscrowStatus = "refunded" 
+// 			} else if refundAmount > 0 && refundAmount < reservation.Amount {
+//                 reservation.EscrowStatus = "partially_refunded" 
+//             } else { 
+//                 reservation.EscrowStatus = "no_refund" 
+//             }
+			
+// 			if err := tx.Save(&reservation).Error; err != nil {
+// 				return errors.New("failed to update reservation status")
+// 			}
+            
+//             if err := tx.Save(&tripToUpdate).Error; err != nil {
+//                 return errors.New("failed to update trip after cancellation")
+//             }
+
+// 			return nil
+// 		})
+
+// 		if err != nil {
+//             if err.Error() == "reservation not found" || err.Error() == "associated trip not found for this reservation" || err.Error() == "associated trip's path or locations not found" {
+//                 return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+//             }
+//             if errors.Is(err, gorm.ErrRecordNotFound) { 
+//                 return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+//             }
+//             if err.Error() == "unauthorized: you can only cancel your own booking or trip" {
+//                 return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": err.Error()})
+//             }
+//             if err.Error() == "this reservation has already been cancelled" ||
+//                err.Error() == "cannot cancel, funds have already been released to the driver" ||
+//                err.Error() == "cannot cancel, trip has already been completed or is awaiting passenger's arrival confirmation" ||
+//                err.Error() == "cannot cancel, trip is currently in progress" {
+//                 return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+//             }
+// 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+// 		}
+
+// 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Reservation cancelled successfully."})
+// 	}
+// }
 
 func Haversine(lat1, lon1, lat2, lon2 float64) float64 {
 	const R = 6371.0 // รัศมีโลก (กม.)

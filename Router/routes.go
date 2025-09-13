@@ -76,7 +76,7 @@ func Route(db *gorm.DB) *fiber.App {
 		trip.Post("/reservations/:id/confirm", Controller.ConfirmReservation(db))
 		trip.Post("/confirm/:id/driver", Controller.DriverMarkTripAsCompleted(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
-		trip.Post("/cancel/:id", Controller.CancelTrip(db))
+		// trip.Post("/cancel/:id", Controller.CancelTrip(db))
 	}
 
 	return app
