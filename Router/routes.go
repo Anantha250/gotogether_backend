@@ -1,15 +1,17 @@
 package Router
 
 import (
+	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
 	Controller "Softdev_Backend/Controllers"
 	Middleware "Softdev_Backend/Middleware"
 )
 
-func Route(db *gorm.DB) *fiber.App {
+func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
 	app := fiber.New()
 
 	app.Use(cors.New(cors.Config{
@@ -79,5 +81,8 @@ func Route(db *gorm.DB) *fiber.App {
 		trip.Post("/cancel/:id", Controller.CancelTrip(db))
 	}
 
+	wsc := Controller.NewWebSocketController(db, rdc)
+	app.Get("/ws/driver", websocket.New(wsc.DriverSocket))
+	app.Get("/ws/passenger", websocket.New(wsc.PassengerSocket))
 	return app
 }

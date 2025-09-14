@@ -13,8 +13,8 @@ import (
 func main() {
 	err := godotenv.Load()
 	if err != nil {
-        fmt.Println("Error loading .env file:", err)
-    }
+		fmt.Println("Error loading .env file:", err)
+	}
 
 	fmt.Println("Starting server...")
 
@@ -27,7 +27,7 @@ func main() {
 	defer database.CloseRedis(redisClient)
 
 	// Set up routes
-	app := Router.Route(db)
+	app := Router.Route(db, redisClient)
 
 	log.Fatal(app.Listen(":5000"))
 }
