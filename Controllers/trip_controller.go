@@ -424,6 +424,7 @@ func DriverMarkTripAsCompleted(db *gorm.DB) fiber.Handler {
 			if len(trip.Path.Locations) == 0 {
 				return errors.New("trip has no defined locations")
 			}
+			
 			endLocation := trip.Path.Locations[len(trip.Path.Locations)-1] 
 
 			distance := Haversine(req.CurrentLat, req.CurrentLng, endLocation.Lat, endLocation.Lng)
