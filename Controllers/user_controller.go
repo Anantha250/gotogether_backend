@@ -7,6 +7,9 @@ import (
 
 	Model "Softdev_Backend/models"
 
+	"github.com/cloudinary/cloudinary-go/v2"
+	"github.com/cloudinary/cloudinary-go/v2/api"
+	"github.com/cloudinary/cloudinary-go/v2/api/uploader"
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -14,6 +17,13 @@ import (
 	"gorm.io/gorm"
 )
 
+type UpdateProfileInput struct {
+	Name   string `json:"name"`
+	Phone  string `json:"phone"`
+	Gender string `json:"gender"`
+}
+
+// //////////////////////////////////////////////////////////////////////////////
 func Register(c *fiber.Ctx, db *gorm.DB) error {
 	req := &Model.RegisterRequest{}
 	if err := c.BodyParser(req); err != nil {
@@ -37,7 +47,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		Email:    req.Email,
 		Password: req.Password,
 		Name:     req.Name,
-		Role:    Model.RoleUser,
+		Role:     Model.RoleUser,
 	})
 
 	if err != nil {
@@ -99,10 +109,10 @@ func Profile(c *fiber.Ctx, db *gorm.DB) error {
 		return c.SendStatus(fiber.StatusInternalServerError)
 	}
 	return c.JSON(fiber.Map{"name": selected_user.Name,
-		"email": selected_user.Email,
-		"id":    selected_user.ID,
+		"email":   selected_user.Email,
+		"id":      selected_user.ID,
 		"balance": selected_user.Balance,
-		"role": selected_user.Role,
+		"role":    selected_user.Role,
 	})
 }
 
@@ -131,4 +141,150 @@ func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
 		return nil, err
 	}
 	return &user, nil
+}
+
+func UpdateProfile(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var user Model.User
+		if err := db.First(&user, userID).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				return c.Status(fiber.StatusNotFound).
+					JSON(fiber.Map{"error": "User not found"})
+			}
+			return c.Status(fiber.StatusInternalServerError).
+				JSON(fiber.Map{"error": "Database error"})
+		}
+
+		var input UpdateProfileInput
+		if err := c.BodyParser(&input); err != nil {
+			return c.Status(fiber.StatusBadRequest).
+				JSON(fiber.Map{"error": "Invalid request body"})
+		}
+
+		updates := make(map[string]interface{})
+		if input.Name != "" {
+			updates["name"] = input.Name
+		}
+		if input.Phone != "" {
+			updates["phone"] = input.Phone
+		}
+		if input.Gender != "" {
+			updates["gender"] = input.Gender
+		}
+
+		if len(updates) == 0 {
+			return c.Status(fiber.StatusBadRequest).
+				JSON(fiber.Map{"error": "No fields to update"})
+		}
+
+		if err := db.Model(&user).Updates(updates).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).
+				JSON(fiber.Map{"error": "Failed to update profile"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message": "Profile updated successfully",
+			"user": fiber.Map{
+				"id":     user.ID,
+				"name":   user.Name,
+				"phone":  user.Phone,
+				"gender": user.Gender,
+			},
+		})
+	}
+}
+
+// อัปโหลดรูปไป Cloudinary
+func UploadProfilePictureCloudinary(db *gorm.DB, cld *cloudinary.Cloudinary) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var user Model.User
+		if err := db.First(&user, userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
+		}
+
+		file, err := c.FormFile("profile_picture")
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Profile picture is required"})
+		}
+
+		// เปิดไฟล์เป็น stream
+		f, err := file.Open()
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to read file"})
+		}
+		defer f.Close()
+
+		// Upload to Cloudinary
+		resp, err := cld.Upload.Upload(c.Context(), f, uploader.UploadParams{
+			PublicID:  fmt.Sprintf("user_%d_%d", userID, time.Now().Unix()),
+			Folder:    "profile_pictures",
+			Overwrite: api.Bool(true),
+		})
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to upload to Cloudinary"})
+		}
+
+		// อัปเดต URL ใน DB
+		user.ProfilePicture = resp.SecureURL
+		if err := db.Save(&user).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to update profile picture in DB"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message":         "Profile picture updated successfully",
+			"profile_picture": resp.SecureURL,
+		})
+	}
+}
+
+func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var user Model.User
+		if err := db.First(&user, userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
+		}
+
+		// ดึง reservations ของ passenger คนนี้ พร้อม preload trip + driver + path + vehicle
+		var reservations []Model.Reservation
+		if err := db.
+			Preload("Trip.Path").
+			Preload("Trip.Driver").
+			Preload("Trip.DriverVehicles"). // ถ้า Trip มี relation ไปยัง DriverVehicle
+			Where("passenger_id = ?", userID).
+			Order("created_at desc").
+			Find(&reservations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
+		}
+
+		var response []fiber.Map
+		for _, res := range reservations {
+			trip := res.Trip
+			response = append(response, fiber.Map{
+				"trip_id": trip.ID,
+				"status":  trip.Status,
+
+				"path_name":      trip.Path.Name,
+				"capacity":       trip.Capacity,
+				"driver_name":    trip.Driver.Name,
+				"driver_vehicle": trip.DriverVehicle,
+				"driver_picture": trip.Driver.ProfilePicture,
+
+				"amount": res.Amount,
+
+				"boarding_time": res.BoardingTime,
+				"dropoff_time":  res.DropoffTime,
+			})
+		}
+
+		return c.JSON(fiber.Map{
+			"message": "Passenger trip history fetched successfully",
+			"trips":   response,
+		})
+	}
 }

@@ -2,6 +2,7 @@ package Controller
 
 import (
 	"Softdev_Backend/models"
+
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 )
@@ -19,7 +20,7 @@ func GetAllReports(db *gorm.DB) fiber.Handler {
 		case uint:
 			userID = id
 		default:
-			return c.Status(401).JSON(fiber.Map{"error": "Unauthorized"})
+			return c.Status(401).JSON(fiber.Map{"error": "Unauthorized", "userID": userID})
 		}
 
 		user := &models.User{}

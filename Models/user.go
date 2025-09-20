@@ -14,14 +14,19 @@ const (
 
 type User struct {
 	gorm.Model
-	ID 	uint   `json:"id" gorm:"primaryKey"`
-	Name     string `json:"name"`
-	Email    string `json:"email" gorm:"uniqueIndex"`
-	Password string `json:"password,omitempty"`
-	Balance  int64  `json:"balance"`
-	Role     Role   `json:"role"`
-	IsBanned bool   `json:"is_banned"`
+	ID             uint   `json:"id" gorm:"primaryKey"`
+	Name           string `json:"name"`
+	Email          string `json:"email" gorm:"uniqueIndex"`
+	Password       string `json:"password,omitempty"`
+	Balance        int64  `json:"balance"`
+	Role           Role   `json:"role"`
+	IsBanned       bool   `json:"is_banned"`
+	Gender         string `json:"gender"`
+	Phone          string `json:"phone"`
+	ProfilePicture string `json:"profile_picture"`
 
+	// LicensePicture string `json:"license_picture"`
+	// CarPicture     string `json:"car_picture"`
 	// DriverProfile Driver `json:"driver_profile" gorm:"foreignKey:UserID"`
 }
 

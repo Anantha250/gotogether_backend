@@ -1,6 +1,7 @@
 package Router
 
 import (
+	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"gorm.io/gorm"
@@ -9,8 +10,11 @@ import (
 	Middleware "Softdev_Backend/Middleware"
 )
 
-func Route(db *gorm.DB) *fiber.App {
+func Route(db *gorm.DB, cld *cloudinary.Cloudinary) *fiber.App {
 	app := fiber.New()
+
+	// Serve ไฟล์ในโฟลเดอร์ uploads
+	app.Static("/uploads", "./uploads")
 
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     "http://localhost:5173",
@@ -78,6 +82,16 @@ func Route(db *gorm.DB) *fiber.App {
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
 		trip.Post("/cancel/:id", Controller.CancelTrip(db))
 	}
+
+	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))
+
+	app.Post("/user/profile/edit-picture", Middleware.JWT_Handler(), Controller.UploadProfilePictureCloudinary(db, cld))
+
+	app.Get("/user/history", Middleware.JWT_Handler(), Controller.GetPassengerTripHistory(db))
+
+	app.Post("/reservation/:id/location", Middleware.JWT_Handler(), Controller.UpdatePassengerLocation(db))
+
+	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
 	return app
 }
