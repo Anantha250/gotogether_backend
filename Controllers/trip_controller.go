@@ -18,6 +18,11 @@ import (
 
 var validate = validator.New()
 
+type ReviewRequest struct {
+	Score   uint   `json:"score"`
+	Comment string `json:"comment"`
+}
+
 type LocationRequest struct {
 	Name string  `json:"name" validate:"required"`
 	Lat  float64 `json:"lat" validate:"required"`
@@ -685,6 +690,43 @@ func UpdatePassengerLocation(db *gorm.DB) fiber.Handler {
 			"message":               "Location updated",
 			"distance_to_pickup_km": distance,
 			"boarding_time":         reservation.BoardingTime,
+		})
+	}
+}
+
+func ReviewDriver(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+		tripID := c.Params("trip_id")
+
+		var body ReviewRequest
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
+		}
+
+		if body.Score == 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Rating is required"})
+		}
+
+		var trip models.Trip
+		if err := db.Where("id = ? AND passenger_id = ?", tripID, userID).First(&trip).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found or not authorized"})
+		}
+
+		review := models.Report{
+			ReportedUserID: trip.DriverID,
+			TripID:         &trip.ID,
+			Detail:         body.Comment,
+			Score:          body.Score,
+		}
+
+		if err := db.Create(&review).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Could not submit review"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message": "Review submitted successfully",
+			"review":  review,
 		})
 	}
 }

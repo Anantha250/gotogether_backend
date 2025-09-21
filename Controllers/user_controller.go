@@ -144,6 +144,44 @@ func GetUserByID(db *gorm.DB, id uint) (*models.User, error) {
 	return &user, nil
 }
 
+func Report(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var body struct {
+			Detail string `json:"detail"`
+		}
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
+		}
+		if body.Detail == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Detail is required"})
+		}
+
+		report := models.Report{
+			ReportedUserID: userID,
+			Detail:         body.Detail,
+			Status:         "pending",
+			TripID:         nil,
+		}
+
+		if err := db.Create(&report).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":  "Could not submit report",
+				"detail": err.Error(),
+			})
+		}
+
+		return c.JSON(fiber.Map{
+			"message":           "Report submitted successfully",
+			"reportID":          report.ID,
+			"reportted_user_id": report.ReportedUserID,
+			"status":            report.Status,
+			"detail":            report.Detail,
+		})
+	}
+}
+
 func UpdateProfile(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
