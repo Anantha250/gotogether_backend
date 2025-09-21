@@ -18,8 +18,8 @@ type Trip struct {
 	Path   Path `gorm:"foreignKey:PathID"`
 
 	//add
-	DriverVehicleID uint `json:"driverVehicle_ID"`
-	DriverVehicle   Path `gorm:"foreignKey:DriverVehicleID"`
+	DriverVehicleID uint          `json:"driverVehicle_ID"`
+	DriverVehicle   DriverVehicle `gorm:"foreignKey:DriverVehicleID"`
 
 	Amount   float64 `json:"amount"`
 	Status   string  `json:"status"`

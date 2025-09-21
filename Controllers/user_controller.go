@@ -5,7 +5,8 @@ import (
 	"os"
 	"time"
 
-	Model "Softdev_Backend/models"
+	"Softdev_Backend/dto"
+	"Softdev_Backend/models"
 
 	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/cloudinary/cloudinary-go/v2/api"
@@ -25,7 +26,7 @@ type UpdateProfileInput struct {
 
 // //////////////////////////////////////////////////////////////////////////////
 func Register(c *fiber.Ctx, db *gorm.DB) error {
-	req := &Model.RegisterRequest{}
+	req := &models.RegisterRequest{}
 	if err := c.BodyParser(req); err != nil {
 		return err
 	}
@@ -43,11 +44,11 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 	}
 
 	// Here you can add the user to your database
-	err := CreateUser(db, &Model.User{
+	err := CreateUser(db, &models.User{
 		Email:    req.Email,
 		Password: req.Password,
 		Name:     req.Name,
-		Role:     Model.RoleUser,
+		Role:     models.RoleUser,
 	})
 
 	if err != nil {
@@ -62,12 +63,12 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 }
 
 func Login(c *fiber.Ctx, db *gorm.DB) error {
-	user := &Model.User{}
+	user := &models.User{}
 	if err := c.BodyParser(user); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid request payload"})
 	}
 
-	selected_user := &Model.User{}
+	selected_user := &models.User{}
 	if err := db.Where("email = ?", user.Email).First(selected_user).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return c.Status(401).JSON(fiber.Map{"error": "Invalid email or password"})
@@ -101,7 +102,7 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 func Profile(c *fiber.Ctx, db *gorm.DB) error {
 	user_id := c.Locals("user_id").(uint)
 
-	selected_user := &Model.User{}
+	selected_user := &models.User{}
 	if err := db.Where("id = ?", user_id).First(selected_user).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
@@ -125,7 +126,7 @@ func Logout(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"message": "Logged out successfully"})
 }
 
-func CreateUser(db *gorm.DB, user *Model.User) error {
+func CreateUser(db *gorm.DB, user *models.User) error {
 	password_hashed, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
@@ -135,8 +136,8 @@ func CreateUser(db *gorm.DB, user *Model.User) error {
 	return db.Create(user).Error
 }
 
-func GetUserByID(db *gorm.DB, id uint) (*Model.User, error) {
-	var user Model.User
+func GetUserByID(db *gorm.DB, id uint) (*models.User, error) {
+	var user models.User
 	if err := db.First(&user, id).Error; err != nil {
 		return nil, err
 	}
@@ -147,7 +148,7 @@ func UpdateProfile(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
-		var user Model.User
+		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
 			if err == gorm.ErrRecordNotFound {
 				return c.Status(fiber.StatusNotFound).
@@ -201,7 +202,7 @@ func UploadProfilePictureCloudinary(db *gorm.DB, cld *cloudinary.Cloudinary) fib
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
-		var user Model.User
+		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
 		}
@@ -245,41 +246,71 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
-		var user Model.User
+		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
 		}
 
-		// ดึง reservations ของ passenger คนนี้ พร้อม preload trip + driver + path + vehicle
-		var reservations []Model.Reservation
+		var reservations []models.Reservation
 		if err := db.
 			Preload("Trip.Path").
 			Preload("Trip.Driver").
-			Preload("Trip.DriverVehicles"). // ถ้า Trip มี relation ไปยัง DriverVehicle
+			Preload("Trip.DriverVehicles").
 			Where("passenger_id = ?", userID).
 			Order("created_at desc").
 			Find(&reservations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
 		}
 
-		var response []fiber.Map
+		var response []dto.PassengerTripResponse
+
 		for _, res := range reservations {
 			trip := res.Trip
-			response = append(response, fiber.Map{
-				"trip_id": trip.ID,
-				"status":  trip.Status,
 
-				"path_name":      trip.Path.Name,
-				"capacity":       trip.Capacity,
-				"driver_name":    trip.Driver.Name,
-				"driver_vehicle": trip.DriverVehicle,
-				"driver_picture": trip.Driver.ProfilePicture,
+			// Map driver vehicle
+			var driverVehicle dto.DriverVehicleResponse
+			if trip.DriverVehicle.ID != 0 {
+				driverVehicle = dto.DriverVehicleResponse{
+					DriverID:     trip.DriverVehicle.DriverID,
+					VehicleType:  trip.DriverVehicle.VehicleType,
+					ModelVehicle: trip.DriverVehicle.ModelVehicle,
+					LicensePlate: trip.DriverVehicle.LicensePlate,
+					Seats:        trip.DriverVehicle.Seats,
+					Description:  trip.DriverVehicle.Description,
+				}
+			}
 
-				"amount": res.Amount,
+			// ดึงรีวิวของ trip จาก Report (score > 0)
+			var reports []models.Report
+			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&reports).Error; err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
+			}
 
-				"boarding_time": res.BoardingTime,
-				"dropoff_time":  res.DropoffTime,
-			})
+			var reviews []dto.ReviewResponse
+			for _, r := range reports {
+				reviews = append(reviews, dto.ReviewResponse{
+					Score:   r.Score,
+					Comment: r.Detail,
+				})
+			}
+
+			resp := dto.PassengerTripResponse{
+				TripID:   trip.ID,
+				Status:   trip.Status,
+				PathName: trip.Path.Name,
+				Capacity: trip.Capacity,
+				Driver: dto.UserResponse{
+					Name:           trip.Driver.Name,
+					ProfilePicture: trip.Driver.ProfilePicture,
+				},
+				DriverVehicle: driverVehicle,
+				Amount:        res.Amount,
+				BoardingTime:  res.BoardingTime,
+				DropoffTime:   res.DropoffTime,
+				Reviews:       reviews,
+			}
+
+			response = append(response, resp)
 		}
 
 		return c.JSON(fiber.Map{

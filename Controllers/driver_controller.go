@@ -2,6 +2,7 @@
 package Controller
 
 import (
+	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
 	"errors"
 
@@ -103,33 +104,78 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Access denied: not a driver"})
 		}
 
-		// ดึง trip ของ driver
+		// ดึง trip ของ driver พร้อม preload relations
 		var trips []models.Trip
 		if err := db.
 			Preload("Driver").
+			Preload("DriverVehicle").
 			Preload("Path").
+			Preload("Reservations").
 			Where("driver_id = ?", userID).
 			Order("created_at desc").
 			Find(&trips).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch driver trip history"})
 		}
 
-		// แปลงข้อมูลเป็น response DTO
-		var response []fiber.Map
+		var response []dto.DriverTripResponse
 		for _, trip := range trips {
-			response = append(response, fiber.Map{
-				"trip_id":              trip.ID,
-				"amount":               trip.Amount,
-				"status":               trip.Status,
-				"car_type":             trip.CarType,
-				"capacity":             trip.Capacity,
-				"driver_vehicle":       trip.DriverVehicle,
-				"path_name":            trip.Path.Name,
-				"distance_km":          trip.DistanceKm,
-				"duration_sec":         trip.DurationSec,
-				"scheduled_start_time": trip.ScheduledStartTime,
-				"created_at":           trip.CreatedAt,
-			})
+			// Map DriverVehicle
+			var driverVehicle dto.DriverVehicleResponse
+			if trip.DriverVehicle.ID != 0 {
+				driverVehicle = dto.DriverVehicleResponse{
+					DriverID:     trip.DriverVehicle.DriverID,
+					VehicleType:  trip.DriverVehicle.VehicleType,
+					ModelVehicle: trip.DriverVehicle.ModelVehicle,
+					LicensePlate: trip.DriverVehicle.LicensePlate,
+					Seats:        trip.DriverVehicle.Seats,
+					Description:  trip.DriverVehicle.Description,
+				}
+			}
+
+			// Map Reservations
+			var reservations []dto.ReservationResponse
+			for _, r := range trip.Reservations {
+				reservations = append(reservations, dto.ReservationResponse{
+					ID:          r.ID,
+					PassengerID: r.PassengerID,
+					Seats:       r.Seats,
+					Status:      r.Status,
+					Amount:      r.Amount,
+				})
+			}
+
+			// Map Reviews จาก Report
+			var reports []models.Report
+			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&reports).Error; err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
+			}
+			var reviews []dto.ReviewResponse
+			for _, r := range reports {
+				reviews = append(reviews, dto.ReviewResponse{
+					Score:   r.Score,
+					Comment: r.Detail,
+				})
+			}
+
+			resp := dto.DriverTripResponse{
+				TripID:   trip.ID,
+				Status:   trip.Status,
+				PathName: trip.Path.Name,
+				Capacity: trip.Capacity,
+				Driver: dto.UserResponse{
+					Name:           trip.Driver.Name,
+					ProfilePicture: trip.Driver.ProfilePicture,
+				},
+				DriverVehicle:      driverVehicle,
+				Amount:             trip.Amount,
+				Reservations:       reservations,
+				Reviews:            reviews,
+				DistanceKm:         trip.DistanceKm,
+				DurationSec:        trip.DurationSec,
+				ScheduledStartTime: trip.ScheduledStartTime,
+			}
+
+			response = append(response, resp)
 		}
 
 		return c.JSON(fiber.Map{
