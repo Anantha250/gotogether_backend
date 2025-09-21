@@ -61,11 +61,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary) *fiber.App {
 
 	// app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
 
-	app.Get("/admin/allreports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
-
-	app.Get("/admin/pending-rep", Middleware.JWT_Handler(), Controller.GetPendingReports(db))
-
-	app.Get("/admin/resolved-rep", Middleware.JWT_Handler(), Controller.GetResolvedReport(db))
+	app.Get("/admin/reports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
 
 	app.Put("/admin/reports/:id/resolve", Middleware.JWT_Handler(), Controller.ResolveReport(db))
 
@@ -85,7 +81,6 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary) *fiber.App {
 		trip.Post("/confirm/:id/driver", Controller.DriverMarkTripAsCompleted(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
 		trip.Post("/cancel/:id", Controller.CancelTrip(db))
-		trip.Post(":id/rating", Middleware.JWT_Handler(), Controller.ReviewDriver(db))
 	}
 
 	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))
@@ -97,8 +92,6 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary) *fiber.App {
 	app.Get("/user/history", Middleware.JWT_Handler(), Controller.GetPassengerTripHistory(db))
 
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
-
-	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
 
 	return app
 }
