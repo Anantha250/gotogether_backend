@@ -4,6 +4,7 @@ import (
 	"Softdev_Backend/models"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+
+	"github.com/hibiken/asynq"
+	"encoding/json"
 )
 
 var validate = validator.New()
@@ -789,8 +793,24 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 					if err := tx.Create(&emergencyReq).Error; err != nil {
 						fmt.Printf("ERROR: Failed to create emergency request for passenger %d: %v\n", res.PassengerID, err)
 					}
-					//Trigger ระบบ Background Job
-					// เช่น go processEmergencyRequest(emergencyReq.ID)
+					redisAddr := os.Getenv("REDIS_ADDR")
+					if redisAddr == "" {
+						redisAddr = "localhost:6379"
+					}
+					client := asynq.NewClient(asynq.RedisClientOpt{Addr: redisAddr})
+					defer client.Close()
+
+					payload, err := json.Marshal(map[string]interface{}{"request_id": emergencyReq.ID})
+					if err != nil {
+						fmt.Printf("ERROR: Failed to create emergency task payload: %v\n", err)
+					} else {
+						task := asynq.NewTask("emergency:process", payload)
+						if _, err := client.Enqueue(task); err != nil {
+							fmt.Printf("ERROR: Failed to enqueue emergency task: %v\n", err)
+						} else {
+							fmt.Printf("Successfully enqueued task for emergency request ID: %d\n", emergencyReq.ID)
+						}
+					}
 				}
 			}
 
