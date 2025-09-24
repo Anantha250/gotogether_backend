@@ -8,8 +8,6 @@ import (
 
 type Trip struct {
     gorm.Model
-    PassengerID *uint `json:"passenger_id"`
-    Passenger   User  `gorm:"foreignKey:PassengerID"`
 
     DriverID    uint  `json:"driver_id"`
     Driver      User  `gorm:"foreignKey:DriverID"`
