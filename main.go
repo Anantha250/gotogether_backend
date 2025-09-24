@@ -25,6 +25,8 @@ func main() {
 	// Connect to Redis
 	redisClient := database.ConnectRedis()
 	defer database.CloseRedis(redisClient)
+	
+	database.SeedLocations(db)
 
 	// Set up routes
 	app := Router.Route(db)

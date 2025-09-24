@@ -67,17 +67,27 @@ func Route(db *gorm.DB) *fiber.App {
 
 	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
 
+	app.Get("/locations", Controller.GetAllLocations(db))
+
+	app.Get("/driver/vehicles", Middleware.JWT_Handler(), Controller.GetVehiclesByDriverID(db))
+
 	trip := app.Group("/trips", Middleware.JWT_Handler())
 	{
 		trip.Post("/create", Controller.CreateTrip(db))
 		trip.Get("/view", Controller.GetALLTrips(db))
 		trip.Get("view/:id", Controller.GetTripByID(db))
-		trip.Put("/:id/book", Controller.BookTrip(db))
+		trip.Post("/:id/book", Controller.FindAndJoinTrip(db))
 		trip.Post("/reservations/:id/confirm", Controller.ConfirmReservation(db))
-		trip.Post("/confirm/:id/driver", Controller.DriverMarkTripAsCompleted(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
+		trip.Post("/start/:id", Controller.StartTrip(db))
+		trip.Post("/cancel/:id", Controller.CancelTrip(db))
+		trip.Post("cancel_reservation/:id", Controller.CancelReservation(db))
 		// trip.Post("/cancel/:id", Controller.CancelTrip(db))
 	}
+	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
+	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
+	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))
+		
 
 	return app
 }

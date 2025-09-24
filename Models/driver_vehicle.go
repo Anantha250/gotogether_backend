@@ -14,3 +14,4 @@ type DriverVehicle struct {
 
 	Driver Driver `gorm:"foreignKey:DriverID"`
 }
+
