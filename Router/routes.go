@@ -85,7 +85,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary) *fiber.App {
 		trip.Post("/confirm/:id/driver", Controller.DriverMarkTripAsCompleted(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
 		trip.Post("/cancel/:id", Controller.CancelTrip(db))
-		trip.Post(":id/rating", Middleware.JWT_Handler(), Controller.ReviewDriver(db))
+		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
 
 	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))

@@ -1,6 +1,7 @@
 package Controller
 
 import (
+	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
 	"errors"
 	"fmt"
@@ -268,7 +269,7 @@ func BookTrip(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip booked successfully! Funds are held in escrow.", "trip_id": tripID})
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip booked successfully! Funds are held in escrow.", "id": tripID})
 	}
 }
 
@@ -476,7 +477,7 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 			}
 
 			var reservation models.Reservation
-			if err := tx.Where("trip_id = ? AND passenger_id = ? AND status = ? AND escrow_status = ?", tripID, passengerUserID, "confirmed", "pending").First(&reservation).Error; err != nil {
+			if err := tx.Where("id = ? AND passenger_id = ? AND status = ? AND escrow_status = ?", tripID, passengerUserID, "confirmed", "pending").First(&reservation).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
 					return errors.New("no active pending reservation found for this passenger on this trip")
 				}
@@ -697,7 +698,12 @@ func UpdatePassengerLocation(db *gorm.DB) fiber.Handler {
 func ReviewDriver(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
-		tripID := c.Params("trip_id")
+
+		tripIDParam := c.Params("id")
+		tripIDUint, err := strconv.ParseUint(tripIDParam, 10, 64)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid id"})
+		}
 
 		var body ReviewRequest
 		if err := c.BodyParser(&body); err != nil {
@@ -709,24 +715,29 @@ func ReviewDriver(db *gorm.DB) fiber.Handler {
 		}
 
 		var trip models.Trip
-		if err := db.Where("id = ? AND passenger_id = ?", tripID, userID).First(&trip).Error; err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found or not authorized"})
+		if err := db.Where("id = ?", uint(tripIDUint)).First(&trip).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
 		}
 
-		review := models.Report{
-			ReportedUserID: trip.DriverID,
+		review := models.Review{
+			ReviewerUserID: userID,
 			TripID:         &trip.ID,
 			Detail:         body.Comment,
 			Score:          body.Score,
 		}
 
 		if err := db.Create(&review).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Could not submit review"})
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Could not submit review", "detail": err.Error()})
+		}
+
+		response := dto.ReviewResponse{
+			Score:   review.Score,
+			Comment: review.Detail,
 		}
 
 		return c.JSON(fiber.Map{
 			"message": "Review submitted successfully",
-			"review":  review,
+			"review":  response,
 		})
 	}
 }

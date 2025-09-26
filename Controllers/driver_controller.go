@@ -144,13 +144,13 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 				})
 			}
 
-			// Map Reviews จาก Report
-			var reports []models.Report
-			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&reports).Error; err != nil {
+			// Map Reviews จาก Review
+			var review []models.Review
+			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&review).Error; err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
 			}
 			var reviews []dto.ReviewResponse
-			for _, r := range reports {
+			for _, r := range review {
 				reviews = append(reviews, dto.ReviewResponse{
 					Score:   r.Score,
 					Comment: r.Detail,

@@ -4,12 +4,11 @@ import "gorm.io/gorm"
 
 type Report struct {
 	gorm.Model
-	ReportedUserID uint   `json:"reported_user_id"`
-	TripID         *uint  `json:"trip_id"`
+	ReporterUserID uint   `json:"reporter_user_id"` //คนที่รีพอร็ต
+	TripID         *uint  `json:"trip_id,omitempty"`
 	Detail         string `json:"detail"`
 	Status         string `json:"status"`
-	Score          uint   `json:"score"`
 
-	ReportedUser User `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:ReportedUserID;"`
+	ReporterUser User `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:ReporterUserID;"`
 	Trip         Trip `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:TripID;"`
 }

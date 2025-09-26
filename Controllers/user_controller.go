@@ -110,10 +110,11 @@ func Profile(c *fiber.Ctx, db *gorm.DB) error {
 		return c.SendStatus(fiber.StatusInternalServerError)
 	}
 	return c.JSON(fiber.Map{"name": selected_user.Name,
-		"email":   selected_user.Email,
-		"id":      selected_user.ID,
-		"balance": selected_user.Balance,
-		"role":    selected_user.Role,
+		"email":           selected_user.Email,
+		"id":              selected_user.ID,
+		"balance":         selected_user.Balance,
+		"role":            selected_user.Role,
+		"profile_picture": selected_user.ProfilePicture,
 	})
 }
 
@@ -144,12 +145,14 @@ func GetUserByID(db *gorm.DB, id uint) (*models.User, error) {
 	return &user, nil
 }
 
+// front เลือกส่ง trip id
 func Report(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
 		var body struct {
 			Detail string `json:"detail"`
+			TripID *uint  `json:"trip_id,omitempty"` // optional
 		}
 		if err := c.BodyParser(&body); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
@@ -159,10 +162,10 @@ func Report(db *gorm.DB) fiber.Handler {
 		}
 
 		report := models.Report{
-			ReportedUserID: userID,
+			ReporterUserID: userID, //คนที่รีพอร็ต
 			Detail:         body.Detail,
 			Status:         "pending",
-			TripID:         nil,
+			TripID:         body.TripID, // ใส่ค่าถ้ามี, nil ถ้าไม่ส่ง
 		}
 
 		if err := db.Create(&report).Error; err != nil {
@@ -173,11 +176,12 @@ func Report(db *gorm.DB) fiber.Handler {
 		}
 
 		return c.JSON(fiber.Map{
-			"message":           "Report submitted successfully",
-			"reportID":          report.ID,
-			"reportted_user_id": report.ReportedUserID,
-			"status":            report.Status,
-			"detail":            report.Detail,
+			"message":          "Report submitted successfully",
+			"reportID":         report.ID,
+			"reporter_user_id": report.ReporterUserID,
+			"trip_id":          report.TripID,
+			"status":           report.Status,
+			"detail":           report.Detail,
 		})
 	}
 }
@@ -318,14 +322,14 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 				}
 			}
 
-			// ดึงรีวิวของ trip จาก Report (score > 0)
-			var reports []models.Report
-			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&reports).Error; err != nil {
+			// ดึงรีวิวของ trip จาก review
+			var review []models.Review
+			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&review).Error; err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
 			}
 
 			var reviews []dto.ReviewResponse
-			for _, r := range reports {
+			for _, r := range review {
 				reviews = append(reviews, dto.ReviewResponse{
 					Score:   r.Score,
 					Comment: r.Detail,

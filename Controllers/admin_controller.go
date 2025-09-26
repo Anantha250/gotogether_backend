@@ -8,6 +8,59 @@ import (
 	"gorm.io/gorm"
 )
 
+// mapReportToDTO แปลง Report model เป็น DTO
+func mapReportToDTO(r models.Report) dto.ReportResponse {
+	reportResp := dto.ReportResponse{
+		ID: r.ID,
+		ReporterUser: dto.UserResponse{
+			ID:    r.ReporterUser.ID,
+			Name:  r.ReporterUser.Name,
+			Email: r.ReporterUser.Email,
+		},
+		Detail: r.Detail,
+		Status: r.Status,
+	}
+
+	// ถ้ามี Trip
+	if r.TripID != nil && r.Trip.ID != 0 {
+		tripResp := dto.TripResponse{
+			ID:      r.Trip.ID,
+			Amount:  r.Trip.Amount,
+			CarType: r.Trip.CarType,
+			Status:  r.Trip.Status,
+			Driver: dto.UserResponse{
+				ID:    r.Trip.Driver.ID,
+				Name:  r.Trip.Driver.Name,
+				Email: r.Trip.Driver.Email,
+			},
+		}
+
+		// passenger optional
+		if r.Trip.PassengerID != nil && r.Trip.Passenger.ID != 0 {
+			tripResp.Passenger = &dto.UserResponse{
+				ID:    r.Trip.Passenger.ID,
+				Name:  r.Trip.Passenger.Name,
+				Email: r.Trip.Passenger.Email,
+			}
+		}
+
+		// map Reservations
+		for _, res := range r.Trip.Reservations {
+			tripResp.Reservations = append(tripResp.Reservations, dto.ReservationResponse{
+				ID:          res.ID,
+				PassengerID: res.PassengerID,
+				Seats:       res.Seats,
+				Status:      res.Status,
+				Amount:      res.Amount,
+			})
+		}
+
+		reportResp.Trip = &tripResp
+	}
+
+	return reportResp
+}
+
 // GetAllReports ดึงรายงานทั้งหมดสำหรับ admin
 func GetAllReports(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -31,65 +84,23 @@ func GetAllReports(db *gorm.DB) fiber.Handler {
 			return c.SendStatus(fiber.StatusInternalServerError)
 		}
 
+		if user.Role != "admin" {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Forbidden: Admin only"})
+		}
+
 		var reports []models.Report
 		if err := db.
 			Preload("Trip.Driver").
 			Preload("Trip.Passenger").
 			Preload("Trip.Reservations").
-			Preload("ReportedUser").
+			Preload("ReporterUser").
 			Find(&reports).Error; err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 		}
 
 		var response []dto.ReportResponse
 		for _, r := range reports {
-			reportResp := dto.ReportResponse{
-				ID: r.ID,
-				ReportedUser: dto.UserResponse{
-					ID:    r.ReportedUser.ID,
-					Name:  r.ReportedUser.Name,
-					Email: r.ReportedUser.Email,
-				},
-				Detail: r.Detail,
-				Status: r.Status,
-				Score:  r.Score,
-			}
-
-			if r.TripID != nil && r.Trip.ID != 0 {
-				tripResp := dto.TripResponse{
-					ID:      r.Trip.ID,
-					Amount:  r.Trip.Amount,
-					CarType: r.Trip.CarType,
-					Status:  r.Trip.Status,
-					Driver: dto.UserResponse{
-						ID:    r.Trip.Driver.ID,
-						Name:  r.Trip.Driver.Name,
-						Email: r.Trip.Driver.Email,
-					},
-				}
-
-				if r.Trip.PassengerID != nil && r.Trip.Passenger.ID != 0 {
-					tripResp.Passenger = &dto.UserResponse{
-						ID:    r.Trip.Passenger.ID,
-						Name:  r.Trip.Passenger.Name,
-						Email: r.Trip.Passenger.Email,
-					}
-				}
-
-				for _, res := range r.Trip.Reservations {
-					tripResp.Reservations = append(tripResp.Reservations, dto.ReservationResponse{
-						ID:          res.ID,
-						PassengerID: res.PassengerID,
-						Seats:       res.Seats,
-						Status:      res.Status,
-						Amount:      res.Amount,
-					})
-				}
-
-				reportResp.Trip = &tripResp
-			}
-
-			response = append(response, reportResp)
+			response = append(response, mapReportToDTO(r))
 		}
 
 		return c.JSON(response)
@@ -119,15 +130,15 @@ func GetPendingReports(db *gorm.DB) fiber.Handler {
 			}
 			return c.SendStatus(fiber.StatusInternalServerError)
 		}
-		// if user.Role != "admin" {
-		// 	return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Forbidden: Admin only"})
-		// }
+		if user.Role != "admin" {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Forbidden: Admin only"})
+		}
 
 		// query reports pending + preload relations
 		var reports []models.Report
 		if err := db.
 			Where("status = ?", "pending").
-			Preload("ReportedUser").
+			Preload("ReporterUser").
 			Preload("Trip.Driver").
 			Preload("Trip.Passenger").
 			Preload("Trip.Reservations").
@@ -138,53 +149,7 @@ func GetPendingReports(db *gorm.DB) fiber.Handler {
 		// map model -> DTO
 		var response []dto.ReportResponse
 		for _, r := range reports {
-			reportResp := dto.ReportResponse{
-				ID: r.ID,
-				ReportedUser: dto.UserResponse{
-					ID:    r.ReportedUser.ID,
-					Name:  r.ReportedUser.Name,
-					Email: r.ReportedUser.Email,
-				},
-				Detail: r.Detail,
-				Status: r.Status,
-				Score:  r.Score,
-			}
-
-			if r.TripID != nil && r.Trip.ID != 0 {
-				tripResp := dto.TripResponse{
-					ID:      r.Trip.ID,
-					Amount:  r.Trip.Amount,
-					CarType: r.Trip.CarType,
-					Status:  r.Trip.Status,
-					Driver: dto.UserResponse{
-						ID:    r.Trip.Driver.ID,
-						Name:  r.Trip.Driver.Name,
-						Email: r.Trip.Driver.Email,
-					},
-				}
-
-				if r.Trip.PassengerID != nil && r.Trip.Passenger.ID != 0 {
-					tripResp.Passenger = &dto.UserResponse{
-						ID:    r.Trip.Passenger.ID,
-						Name:  r.Trip.Passenger.Name,
-						Email: r.Trip.Passenger.Email,
-					}
-				}
-
-				for _, res := range r.Trip.Reservations {
-					tripResp.Reservations = append(tripResp.Reservations, dto.ReservationResponse{
-						ID:          res.ID,
-						PassengerID: res.PassengerID,
-						Seats:       res.Seats,
-						Status:      res.Status,
-						Amount:      res.Amount,
-					})
-				}
-
-				reportResp.Trip = &tripResp
-			}
-
-			response = append(response, reportResp)
+			response = append(response, mapReportToDTO(r))
 		}
 
 		return c.JSON(response)
@@ -219,7 +184,7 @@ func GetResolvedReport(db *gorm.DB) fiber.Handler {
 		var reports []models.Report
 		if err := db.
 			Where("status = ?", "resolved").
-			Preload("ReportedUser").
+			Preload("ReporterUser").
 			Preload("Trip.Driver").
 			Preload("Trip.Passenger").
 			Preload("Trip.Reservations").
@@ -229,53 +194,7 @@ func GetResolvedReport(db *gorm.DB) fiber.Handler {
 
 		var response []dto.ReportResponse
 		for _, r := range reports {
-			reportResp := dto.ReportResponse{
-				ID: r.ID,
-				ReportedUser: dto.UserResponse{
-					ID:    r.ReportedUser.ID,
-					Name:  r.ReportedUser.Name,
-					Email: r.ReportedUser.Email,
-				},
-				Detail: r.Detail,
-				Status: r.Status,
-				Score:  r.Score,
-			}
-
-			if r.TripID != nil && r.Trip.ID != 0 {
-				tripResp := dto.TripResponse{
-					ID:      r.Trip.ID,
-					Amount:  r.Trip.Amount,
-					CarType: r.Trip.CarType,
-					Status:  r.Trip.Status,
-					Driver: dto.UserResponse{
-						ID:    r.Trip.Driver.ID,
-						Name:  r.Trip.Driver.Name,
-						Email: r.Trip.Driver.Email,
-					},
-				}
-
-				if r.Trip.PassengerID != nil && r.Trip.Passenger.ID != 0 {
-					tripResp.Passenger = &dto.UserResponse{
-						ID:    r.Trip.Passenger.ID,
-						Name:  r.Trip.Passenger.Name,
-						Email: r.Trip.Passenger.Email,
-					}
-				}
-
-				for _, res := range r.Trip.Reservations {
-					tripResp.Reservations = append(tripResp.Reservations, dto.ReservationResponse{
-						ID:          res.ID,
-						PassengerID: res.PassengerID,
-						Seats:       res.Seats,
-						Status:      res.Status,
-						Amount:      res.Amount,
-					})
-				}
-
-				reportResp.Trip = &tripResp
-			}
-
-			response = append(response, reportResp)
+			response = append(response, mapReportToDTO(r))
 		}
 
 		return c.JSON(response)
