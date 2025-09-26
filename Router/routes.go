@@ -1,6 +1,7 @@
 package Router
 
 import (
+	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -11,8 +12,11 @@ import (
 	Middleware "Softdev_Backend/Middleware"
 )
 
-func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
+func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.App {
 	app := fiber.New()
+
+	// Serve ไฟล์ในโฟลเดอร์ uploads
+	app.Static("/uploads", "./uploads")
 
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     "http://localhost:5173",
@@ -59,7 +63,11 @@ func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
 
 	// app.Post("/trip/:id/complete", Middleware.JWT_Handler(), Controller.CompleteTrip(db))
 
-	app.Get("/admin/reports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
+	app.Get("/admin/allreports", Middleware.JWT_Handler(), Controller.GetAllReports(db))
+
+	app.Get("/admin/pending-rep", Middleware.JWT_Handler(), Controller.GetPendingReports(db))
+
+	app.Get("/admin/resolved-rep", Middleware.JWT_Handler(), Controller.GetResolvedReport(db))
 
 	app.Put("/admin/reports/:id/resolve", Middleware.JWT_Handler(), Controller.ResolveReport(db))
 
@@ -85,11 +93,23 @@ func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
 		trip.Post("/cancel/:id", Controller.CancelTrip(db))
 		trip.Post("cancel_reservation/:id", Controller.CancelReservation(db))
 		// trip.Post("/cancel/:id", Controller.CancelTrip(db))
+		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
+
+	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))
+
+	app.Post("/user/profile/edit-picture", Middleware.JWT_Handler(), Controller.UploadProfilePictureCloudinary(db, cld))
+
+	app.Post("/reservation/:id/location", Middleware.JWT_Handler(), Controller.UpdatePassengerLocation(db))
+
+	app.Get("/user/history", Middleware.JWT_Handler(), Controller.GetPassengerTripHistory(db))
+
+	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
+
+	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
 	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))
-		
 
 	wsc := Controller.NewWebSocketController(db, rdc)
 	app.Get("/ws/driver", websocket.New(wsc.DriverSocket))

@@ -2,6 +2,7 @@
 package Controller
 
 import (
+	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
 	"errors"
 
@@ -10,13 +11,13 @@ import (
 )
 
 type DriverRequest struct {
-    DrivingLicense string `json:"driving_license"`
+	DrivingLicense string `json:"driving_license"`
 
-    VehicleType  string `json:"vehicle_type"`
-    ModelVehicle string `json:"model_vehicle"`
-    LicensePlate string `json:"license_plate"`
-    Seats        int    `json:"seats"`
-    Description  string `json:"description"`
+	VehicleType  string `json:"vehicle_type"`
+	ModelVehicle string `json:"model_vehicle"`
+	LicensePlate string `json:"license_plate"`
+	Seats        int    `json:"seats"`
+	Description  string `json:"description"`
 }
 
 type AddVehicleRequest struct {
@@ -24,7 +25,7 @@ type AddVehicleRequest struct {
 	ModelVehicle string `json:"model_vehicle" validate:"required"`
 	LicensePlate string `json:"license_plate" validate:"required"`
 	Seats        int    `json:"seats" validate:"required,gte=1"`
-	Description  string `json:"description" validate:"required"` 
+	Description  string `json:"description" validate:"required"`
 }
 
 func ApplyDriver(db *gorm.DB) fiber.Handler {
@@ -39,7 +40,7 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 		if body.DrivingLicense == "" || body.VehicleType == "" || body.LicensePlate == "" || body.ModelVehicle == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "DrivingLicense, VehicleType, LicensePlate, and ModelVehicle are required"})
 		}
-		
+
 		var user models.User
 		err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.First(&user, userID).Error; err != nil {
@@ -89,7 +90,7 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 		}
 		var finalDriverData models.Driver
 		db.Preload("Vehicles").First(&finalDriverData, "user_id = ?", userID)
-		
+
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 			"message": "Driver application successful!",
 			"role":    user.Role,
@@ -110,7 +111,6 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
 		}
 
-
 		var newVehicle models.DriverVehicle
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var driver models.Driver
@@ -122,8 +122,8 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 			tx.Model(&models.DriverVehicle{}).Where("driver_id = ?", driver.ID).Count(&vehicleCount)
 			if vehicleCount >= 3 {
 				return errors.New("vehicle limit reached: you cannot add more than 3 vehicles")
-			} 
-			
+			}
+
 			var existingVehicle models.DriverVehicle
 			if err := tx.Where("license_plate = ?", req.LicensePlate).First(&existingVehicle).Error; err == nil {
 				return errors.New("license plate already exists in the system")
@@ -135,8 +135,8 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 				ModelVehicle: req.ModelVehicle,
 				LicensePlate: req.LicensePlate,
 				Seats:        req.Seats,
-				Description:  req.Description,  
-				IsActive:     false,         
+				Description:  req.Description,
+				IsActive:     false,
 			}
 
 			if err := tx.Create(&newVehicle).Error; err != nil {
@@ -145,7 +145,7 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 
 			return nil
 		})
-		
+
 		if err != nil {
 			if err.Error() == "driver profile not found" {
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
@@ -159,5 +159,99 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		}
 
 		return c.Status(fiber.StatusCreated).JSON(newVehicle)
+	}
+}
+
+func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		// ตรวจสอบ user และ role
+		var user models.User
+		if err := db.First(&user, userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
+		}
+		if user.Role != "driver" {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Access denied: not a driver"})
+		}
+
+		// ดึง trip ของ driver พร้อม preload relations
+		var trips []models.Trip
+		if err := db.
+			Preload("Driver").
+			Preload("DriverVehicle").
+			Preload("Path").
+			Preload("Reservations").
+			Where("driver_id = ?", userID).
+			Order("created_at desc").
+			Find(&trips).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch driver trip history"})
+		}
+
+		var response []dto.DriverTripResponse
+		for _, trip := range trips {
+			// Map DriverVehicle
+			var driverVehicle dto.DriverVehicleResponse
+			if trip.DriverVehicle.ID != 0 {
+				driverVehicle = dto.DriverVehicleResponse{
+					DriverID:     trip.DriverVehicle.DriverID,
+					VehicleType:  trip.DriverVehicle.VehicleType,
+					ModelVehicle: trip.DriverVehicle.ModelVehicle,
+					LicensePlate: trip.DriverVehicle.LicensePlate,
+					Seats:        trip.DriverVehicle.Seats,
+					Description:  trip.DriverVehicle.Description,
+				}
+			}
+
+			// Map Reservations
+			var reservations []dto.ReservationResponse
+			for _, r := range trip.Reservations {
+				reservations = append(reservations, dto.ReservationResponse{
+					ID:          r.ID,
+					PassengerID: r.PassengerID,
+					Seats:       r.Seats,
+					Status:      r.Status,
+					Amount:      r.Amount,
+				})
+			}
+
+			// Map Reviews จาก Review
+			var review []models.Review
+			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&review).Error; err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
+			}
+			var reviews []dto.ReviewResponse
+			for _, r := range review {
+				reviews = append(reviews, dto.ReviewResponse{
+					Score:   r.Score,
+					Comment: r.Detail,
+				})
+			}
+
+			resp := dto.DriverTripResponse{
+				TripID:   trip.ID,
+				Status:   trip.Status,
+				PathName: trip.Path.Name,
+				Capacity: trip.Capacity,
+				Driver: dto.UserResponse{
+					Name:           trip.Driver.Name,
+					ProfilePicture: trip.Driver.ProfilePicture,
+				},
+				DriverVehicle:      driverVehicle,
+				Amount:             trip.Amount,
+				Reservations:       reservations,
+				Reviews:            reviews,
+				DistanceKm:         trip.DistanceKm,
+				DurationSec:        trip.DurationSec,
+				ScheduledStartTime: trip.ScheduledStartTime,
+			}
+
+			response = append(response, resp)
+		}
+
+		return c.JSON(fiber.Map{
+			"message": "Driver trip history fetched successfully",
+			"trips":   response,
+		})
 	}
 }
