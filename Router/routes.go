@@ -96,26 +96,18 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
 
-	driverPackageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
-	driverPackageGroup.Post("/", Controller.CreateDailyPackage(db))
-
-	passengerPackageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
-	passengerPackageGroup.Post("/search-and-book", Controller.SearchAndBookPackage(db))
-
-	// Daily Package Routes
-	app.Get("/daily-packages", Controller.GetAllOpenPackages(db))
-	app.Get("/daily-packages/:id", Controller.GetDailyPackageByID(db))
 
 	packageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
 
-	// Passenger
-	packageGroup.Post("/search-and-book", Controller.SearchAndBookPackage(db))
-	packageGroup.Get("/my-bookings", Controller.GetMyPackageReservations(db))
-	packageGroup.Post("/reservations/:id/cancel", Controller.CancelPackageReservation(db))
-
 	// Driver
-	packageGroup.Post("/", Controller.CreateDailyPackage(db))
-	packageGroup.Get("/me", Controller.GetMyCreatedPackages(db))
+	packageGroup.Post("/offers", Controller.CreateDriverOffer(db))
+	packageGroup.Get("/offers/me", Controller.GetMyDriverOffers(db))
+	packageGroup.Post("/offers/:id/cancel", Controller.CancelDriverOffer(db))
+
+	// Passenger
+	packageGroup.Post("/requests", Controller.CreatePassengerRequest(db))
+	packageGroup.Get("/requests/me", Controller.GetMyPassengerRequests(db))
+	packageGroup.Post("/requests/:id/cancel", Controller.CancelPassengerRequest(db))
 
 	locationGroup := app.Group("/locations")
 	locationGroup.Get("/find-nearest", Controller.FindNearestLocationHandler(db))
@@ -136,7 +128,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
 	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
-	
+
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
 	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))

@@ -27,9 +27,11 @@ import (
 
 	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/joho/godotenv"
+	"github.com/robfig/cron/v3"
 
 	database "Softdev_Backend/database"
 	Router "Softdev_Backend/router"
+	"Softdev_Backend/service"
 
 	_ "Softdev_Backend/docs"
 	fiberSwagger "github.com/swaggo/fiber-swagger"
@@ -66,6 +68,12 @@ func main() {
 	// Set up routes
 	app := Router.Route(db, cld, redisClient)
 
+	c := cron.New()
+
+    c.AddFunc("0 0 * * *", func() { 
+        fmt.Println("Running Daily Matcher Cron Job...")
+        services.MatchDeclarativeTrips(db) 
+    })
 
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
