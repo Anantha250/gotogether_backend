@@ -1,5 +1,5 @@
 // Controller/driver.go
-package Controller
+package controllers
 
 import (
 	"Softdev_Backend/models"
@@ -161,3 +161,4 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusCreated).JSON(newVehicle)
 	}
 }
+

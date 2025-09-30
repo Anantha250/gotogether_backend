@@ -22,4 +22,6 @@ type Reservation struct {
 
     DropoffLocationID uint     `json:"dropoff_location_id"`
 	DropoffLocation   Location `gorm:"foreignKey:DropoffLocationID" json:"dropoff_location,omitempty"`
+
+    DailyPackageID    *uint
 }

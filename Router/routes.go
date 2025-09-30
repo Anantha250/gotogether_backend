@@ -1,4 +1,4 @@
-package Router
+package router
 
 import (
 	"github.com/gofiber/contrib/websocket"
@@ -7,8 +7,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
-	Controller "Softdev_Backend/Controllers"
-	Middleware "Softdev_Backend/Middleware"
+	Controller "Softdev_Backend/controllers"
+	Middleware "Softdev_Backend/middleware"
 )
 
 func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
@@ -86,9 +86,39 @@ func Route(db *gorm.DB, rdc *redis.Client) *fiber.App {
 		trip.Post("cancel_reservation/:id", Controller.CancelReservation(db))
 		// trip.Post("/cancel/:id", Controller.CancelTrip(db))
 	}
+
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
 	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))
+
+	driverPackageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
+	driverPackageGroup.Post("/", Controller.CreateDailyPackage(db))
+
+	passengerPackageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
+	passengerPackageGroup.Post("/search-and-book", Controller.SearchAndBookPackage(db))
+
+	// Daily Package Routes
+	app.Get("/daily-packages", Controller.GetAllOpenPackages(db))
+	app.Get("/daily-packages/:id", Controller.GetDailyPackageByID(db))
+
+	packageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
+
+	// Passenger
+	packageGroup.Post("/search-and-book", Controller.SearchAndBookPackage(db))
+	packageGroup.Get("/my-bookings", Controller.GetMyPackageReservations(db))
+	packageGroup.Post("/reservations/:id/cancel", Controller.CancelPackageReservation(db))
+
+	// Driver
+	packageGroup.Post("/", Controller.CreateDailyPackage(db))
+	packageGroup.Get("/me", Controller.GetMyCreatedPackages(db))
+
+	locationGroup := app.Group("/locations")
+	locationGroup.Get("/find-nearest", Controller.FindNearestLocationHandler(db))
+
+	instantTripGroup := app.Group("/instant-trips", Middleware.JWT_Handler())
+	instantTripGroup.Post("/", Controller.CreateInstantTrip(db))
+	instantTripGroup.Get("/board", Controller.GetInstantTripBoard(db))
+	instantTripGroup.Post("/:id/accept", Controller.AcceptInstantTrip(db))
 		
 
 	wsc := Controller.NewWebSocketController(db, rdc)

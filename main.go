@@ -1,3 +1,23 @@
+// @title           TestApi Group 23
+// @version         1.0
+// @description     This is the API for a ride-sharing application.
+// @termsOfService  http://swagger.io/terms/
+
+// @contact.name   API Support
+// @contact.url    http://www.swagger.io/support
+// @contact.email  support@swagger.io
+
+// @license.name  Apache 2.0
+// @license.url   http://www.apache.org/licenses/LICENSE-2.0.html
+
+// @host      localhost:5000
+// @BasePath  /
+
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and a JWT token.
+
 package main
 
 import (
@@ -6,8 +26,14 @@ import (
 
 	"github.com/joho/godotenv"
 
-	database "Softdev_Backend/Database"
-	Router "Softdev_Backend/Router"
+	database "Softdev_Backend/database"
+	Router "Softdev_Backend/router"
+
+	_ "Softdev_Backend/docs"
+	fiberSwagger "github.com/swaggo/fiber-swagger"
+
+	_ "gorm.io/gorm"
+
 )
 
 func main() {
@@ -18,18 +44,18 @@ func main() {
 
 	fmt.Println("Starting server...")
 
-	// Connect to database
 	db := database.Connection()
 	database.Migrate(db)
 
-	// Connect to Redis
 	redisClient := database.ConnectRedis()
 	defer database.CloseRedis(redisClient)
-	
+
 	database.SeedLocations(db)
 
-	// Set up routes
 	app := Router.Route(db, redisClient)
+
+
+	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
 	log.Fatal(app.Listen(":5000"))
 }

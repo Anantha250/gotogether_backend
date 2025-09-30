@@ -1,4 +1,4 @@
-package Controller
+package controllers
 
 import (
 	"Softdev_Backend/models"

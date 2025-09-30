@@ -25,6 +25,14 @@ type User struct {
 	// DriverProfile Driver `json:"driver_profile" gorm:"foreignKey:UserID"`
 }
 
+type UserSwagger struct {
+	ID      uint    `json:"id"`
+	Name    string  `json:"name"`
+	Email   string  `json:"email"`
+	Balance float64 `json:"balance"`
+	Role    string  `json:"role"`
+}
+
 func FindUserByEmail(db *gorm.DB, email string) (*User, error) {
 	var user User
 	result := db.Where("email = ?", email).First(&user)

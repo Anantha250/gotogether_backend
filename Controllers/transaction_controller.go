@@ -1,134 +1,161 @@
-package Controller
+package controllers
 
 import (
+	"encoding/base64"
+	"fmt"
+
 	"Softdev_Backend/models"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
 	"github.com/skip2/go-qrcode"
-    "encoding/base64"
-	"fmt"
 )
 
+// Request structs for Swagger
+type TopUpRequest struct {
+	Amount float64 `json:"amount"`
+}
+
+type ConfirmTopUpRequest struct {
+	TransactionID uint `json:"transaction_id"`
+}
+
+type WithdrawRequest struct {
+	Amount int64 `json:"amount"`
+}
+
+// TopUpResponse for Swagger
+type TopUpResponse struct {
+	Message       string `json:"message"`
+	QRCode        string `json:"qr_code"`
+	TransactionID uint   `json:"transaction_id"`
+}
+
+// ConfirmTopUpResponse for Swagger
+type ConfirmTopUpResponse struct {
+	Message string `json:"message"`
+	Balance int64  `json:"balance"`
+}
+
+// WithdrawResponse for Swagger
+type WithdrawResponse struct {
+	Message string `json:"message"`
+	Balance int64  `json:"balance"`
+}
+
+// @Summary      Create Top-Up Transaction
+// @Description  Generate a QR code for top-up
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        body body TopUpRequest true "Top-up amount"
+// @Success      200 {object} TopUpResponse
+// @Failure      400 {object} ErrorResponse
+// @Router       /topup [post]
 func CreateTopUp(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        type Request struct {
-            Amount float64 `json:"amount"`
-        }
-        var body Request
-        if err := c.BodyParser(&body); err != nil {
-            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
-        }
+	return func(c *fiber.Ctx) error {
+		var body TopUpRequest
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Invalid request"})
+		}
 
-        userID := c.Locals("user_id").(uint)
+		userID := c.Locals("user_id").(uint)
 
-        txn := models.Transaction{
-            UserID: userID,
+		txn := models.Transaction{
+			UserID: userID,
 			Amount: int64(body.Amount),
-            Type:   "topup",
-            Status: "pending",
-        }
-        db.Create(&txn)
+			Type:   "topup",
+			Status: "pending",
+		}
+		db.Create(&txn)
 
-        qrData := fmt.Sprintf("topup://txn/%d", txn.ID)
-        png, _ := qrcode.Encode(qrData, qrcode.Medium, 256)
-        qrBase64 := base64.StdEncoding.EncodeToString(png)
+		qrData := fmt.Sprintf("topup://txn/%d", txn.ID)
+		png, _ := qrcode.Encode(qrData, qrcode.Medium, 256)
+		qrBase64 := base64.StdEncoding.EncodeToString(png)
 
-        return c.JSON(fiber.Map{
-            "message": "Scan this QR to complete top-up",
-            "qr_code": qrBase64, 
-            "transaction_id": txn.ID,
-        })
-    }
+		return c.JSON(TopUpResponse{
+			Message:       "Scan this QR to complete top-up",
+			QRCode:        qrBase64,
+			TransactionID: txn.ID,
+		})
+	}
 }
 
+// @Summary      Confirm Top-Up
+// @Description  Confirm a pending top-up transaction
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        body body ConfirmTopUpRequest true "Transaction ID"
+// @Success      200 {object} ConfirmTopUpResponse
+// @Failure      400 {object} ErrorResponse
+// @Router       /topup/confirm [post]
 func ConfirmTopUp(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        type Request struct {
-            TransactionID uint `json:"transaction_id"`
-        }
-        var body Request
-        if err := c.BodyParser(&body); err != nil {
-            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request"})
-        }
+	return func(c *fiber.Ctx) error {
+		var body ConfirmTopUpRequest
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Invalid request"})
+		}
 
-        txn := models.Transaction{}
-        if err := db.First(&txn, body.TransactionID).Error; err != nil {
-            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Transaction not found"})
-        }
+		txn := models.Transaction{}
+		if err := db.First(&txn, body.TransactionID).Error; err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Transaction not found"})
+		}
 
-        if txn.Status != "pending" {
-            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Transaction already completed"})
-        }
+		if txn.Status != "pending" {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Transaction already completed"})
+		}
 
-        user := models.User{}
-        db.First(&user, txn.UserID)
-        user.Balance += txn.Amount
-        db.Save(&user)
+		user := models.User{}
+		db.First(&user, txn.UserID)
+		user.Balance += txn.Amount
+		db.Save(&user)
 
-        txn.Status = "success"
-        db.Save(&txn)
+		txn.Status = "success"
+		db.Save(&txn)
 
-        return c.JSON(fiber.Map{
-            "message": "Top-up completed",
-            "balance": user.Balance,
-        })
-    }
+		return c.JSON(ConfirmTopUpResponse{
+			Message: "Top-up completed",
+			Balance: user.Balance,
+		})
+	}
 }
 
-// func Pay(db *gorm.DB) fiber.Handler {
-// 	return func(c *fiber.Ctx) error {
-// 		userID := c.Locals("user_id").(uint)
-
-// 		var body struct {
-// 			Amount int64 `json:"amount"`
-// 		}
-// 		if err := c.BodyParser(&body); err != nil {
-// 			return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
-// 		}
-
-// 		var user models.User
-// 		if err := db.First(&user, userID).Error; err != nil {
-// 			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
-// 		}
-
-// 		if user.Balance < body.Amount {
-// 			return c.Status(400).JSON(fiber.Map{"error": "Insufficient balance"})
-// 		}
-
-// 		user.Balance -= body.Amount
-// 		db.Save(&user)
-
-// 		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.Payment, Status: "success"}
-// 		db.Create(&tx)
-
-// 		return c.JSON(fiber.Map{"message": "Payment success", "balance": user.Balance})
-// 	}
-// }
-
+// @Summary      Withdraw
+// @Description  Withdraw amount for drivers
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        body body WithdrawRequest true "Withdraw amount"
+// @Success      200 {object} WithdrawResponse
+// @Failure      400 {object} ErrorResponse
+// @Failure      403 {object} ErrorResponse
+// @Failure      404 {object} ErrorResponse
+// @Router       /withdraw [post]
 func Withdraw(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
 		var user models.User
 		if err := db.First(&user, userID).Error; err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": "User not found"})
+			return c.Status(404).JSON(ErrorResponse{Message: "User not found"})
 		}
 
 		if user.Role != models.RoleDriver {
-			return c.Status(403).JSON(fiber.Map{"error": "Only drivers can withdraw"})
+			return c.Status(403).JSON(ErrorResponse{Message: "Only drivers can withdraw"})
 		}
 
-		var body struct {
-			Amount int64 `json:"amount"`
-		}
+		var body WithdrawRequest
 		if err := c.BodyParser(&body); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
+			return c.Status(400).JSON(ErrorResponse{Message: "Invalid input"})
 		}
 
 		if user.Balance < body.Amount {
-			return c.Status(400).JSON(fiber.Map{"error": "Insufficient balance"})
+			return c.Status(400).JSON(ErrorResponse{Message: "Insufficient balance"})
 		}
 
 		user.Balance -= body.Amount
@@ -137,6 +164,9 @@ func Withdraw(db *gorm.DB) fiber.Handler {
 		tx := models.Transaction{UserID: user.ID, Amount: body.Amount, Type: models.Withdraw, Status: "success"}
 		db.Create(&tx)
 
-		return c.JSON(fiber.Map{"message": "Withdraw success", "balance": user.Balance})
+		return c.JSON(WithdrawResponse{
+			Message: "Withdraw success",
+			Balance: user.Balance,
+		})
 	}
 }

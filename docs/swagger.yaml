@@ -1,0 +1,381 @@
+basePath: /
+definitions:
+  controllers.ConfirmTopUpRequest:
+    properties:
+      transaction_id:
+        type: integer
+    type: object
+  controllers.ConfirmTopUpResponse:
+    properties:
+      balance:
+        type: integer
+      message:
+        type: string
+    type: object
+  controllers.CreateInstantTripRequest:
+    properties:
+      dropoff_location_id:
+        type: integer
+      pickup_location_id:
+        type: integer
+      vehicle_type:
+        enum:
+        - motorcycle
+        - car
+        - suv
+        type: string
+    required:
+    - dropoff_location_id
+    - pickup_location_id
+    - vehicle_type
+    type: object
+  controllers.ErrorResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  controllers.LoginRequestSwagger:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  controllers.RegisterRequestSwagger:
+    properties:
+      confirm_password:
+        type: string
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        type: string
+    type: object
+  controllers.TopUpRequest:
+    properties:
+      amount:
+        type: number
+    type: object
+  controllers.TopUpResponse:
+    properties:
+      message:
+        type: string
+      qr_code:
+        type: string
+      transaction_id:
+        type: integer
+    type: object
+  controllers.WithdrawRequest:
+    properties:
+      amount:
+        type: integer
+    type: object
+  controllers.WithdrawResponse:
+    properties:
+      balance:
+        type: integer
+      message:
+        type: string
+    type: object
+  models.InstantTripRequestSwagger:
+    properties:
+      accepted_driver_id:
+        type: integer
+      dropoff_location_id:
+        type: integer
+      expiry_time:
+        type: string
+      id:
+        type: integer
+      passenger_id:
+        type: integer
+      pickup_location_id:
+        type: integer
+      price:
+        type: number
+      resulting_trip_id:
+        type: integer
+      status:
+        type: string
+      vehicle_type:
+        type: string
+    type: object
+  models.UserSwagger:
+    properties:
+      balance:
+        type: number
+      email:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      role:
+        type: string
+    type: object
+host: localhost:5000
+info:
+  contact:
+    email: support@swagger.io
+    name: API Support
+    url: http://www.swagger.io/support
+  description: This is the API for a ride-sharing application.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: TestApi Group 23
+  version: "1.0"
+paths:
+  /User/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user and return JWT token
+      parameters:
+      - description: Login Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.LoginRequestSwagger'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User logged in successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid request payload
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Invalid email or password
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Login user
+      tags:
+      - Auth
+  /User/logout:
+    post:
+      description: Logout by clearing AuthToken cookie
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Logged out successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Logout user
+      tags:
+      - Auth
+  /User/profile:
+    get:
+      description: Get current user profile based on JWT
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User profile
+          schema:
+            $ref: '#/definitions/models.UserSwagger'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get user profile
+      tags:
+      - Auth
+  /User/register:
+    post:
+      consumes:
+      - application/json
+      description: Allows a new user to register with KMITL email
+      parameters:
+      - description: Register Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.RegisterRequestSwagger'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: User registered successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "409":
+          description: Email already exists
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Register a new user
+      tags:
+      - Auth
+  /instant-trips:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to create an urgent trip request, paying an
+        extra fee. The request is posted on a board for drivers to accept.
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Instant Trip Request Body
+        in: body
+        name: trip_request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.CreateInstantTripRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Successfully created the instant trip request
+          schema:
+            $ref: '#/definitions/models.InstantTripRequestSwagger'
+        "400":
+          description: Invalid input format or validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Insufficient balance or other conflict
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Create an Instant Trip Request
+      tags:
+      - Instant Trips
+  /topup:
+    post:
+      consumes:
+      - application/json
+      description: Generate a QR code for top-up
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Top-up amount
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.TopUpRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controllers.TopUpResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Create Top-Up Transaction
+      tags:
+      - Wallet
+  /topup/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Confirm a pending top-up transaction
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Transaction ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.ConfirmTopUpRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controllers.ConfirmTopUpResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Confirm Top-Up
+      tags:
+      - Wallet
+  /withdraw:
+    post:
+      consumes:
+      - application/json
+      description: Withdraw amount for drivers
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Withdraw amount
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.WithdrawRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controllers.WithdrawResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Withdraw
+      tags:
+      - Wallet
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and a JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

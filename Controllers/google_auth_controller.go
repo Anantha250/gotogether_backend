@@ -1,4 +1,4 @@
-package Controller
+package controllers
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"Softdev_Backend/Middleware"
+	"Softdev_Backend/middleware" 
 	"Softdev_Backend/config"
 	"Softdev_Backend/models"
 
@@ -55,7 +55,7 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 			models.UpdateUser(db, user)
 		}
 
-		jwtToken, _ := Middleware.GenerateToken(int(user.ID))
+		jwtToken, _ := middleware.GenerateToken(int(user.ID))
 
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
