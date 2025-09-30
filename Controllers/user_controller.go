@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"os"
 	"time"
 
@@ -36,11 +37,11 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 	}
 
 	// Here you can add the user to your database
-	err := CreateUser(db, &Model.User{
+	err := CreateUser(db, &models.User{
 		Email:    req.Email,
 		Password: req.Password,
 		Name:     req.Name,
-		Role:    Model.RoleUser,
+		Role:     models.RoleUser,
 	})
 
 	if err != nil {
@@ -215,6 +216,12 @@ func UpdateProfile(db *gorm.DB) fiber.Handler {
 			}
 			return c.Status(fiber.StatusInternalServerError).
 				JSON(fiber.Map{"error": "Database error"})
+		}
+
+		type UpdateProfileInput struct {
+			Name   string `json:"name"`
+			Phone  string `json:"phone"`
+			Gender string `json:"gender"`
 		}
 
 		var input UpdateProfileInput

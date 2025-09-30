@@ -96,10 +96,6 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
 
-	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
-	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
-	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))
-
 	driverPackageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
 	driverPackageGroup.Post("/", Controller.CreateDailyPackage(db))
 
@@ -140,6 +136,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
 	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
+	
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
 	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))

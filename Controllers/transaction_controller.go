@@ -12,7 +12,6 @@ import (
 	"github.com/skip2/go-qrcode"
 )
 
-// Request structs for Swagger
 type TopUpRequest struct {
 	Amount float64 `json:"amount"`
 }
@@ -25,7 +24,6 @@ type WithdrawRequest struct {
 	Amount int64 `json:"amount"`
 }
 
-// TopUpResponse for Swagger
 type TopUpResponse struct {
 	Message       string `json:"message"`
 	QRCode        string `json:"qr_code"`
@@ -42,6 +40,11 @@ type ConfirmTopUpResponse struct {
 type WithdrawResponse struct {
 	Message string `json:"message"`
 	Balance int64  `json:"balance"`
+}
+
+type ErrorResponse struct {
+    Error   string `json:"error"`
+    Message string `json:"message"`
 }
 
 // @Summary      Create Top-Up Transaction

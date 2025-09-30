@@ -31,9 +31,6 @@ type Trip struct {
 
 	ScheduledStartTime time.Time `json:"scheduled_start_time"`
 
-<<<<<<< HEAD
-    ScheduledStartTime time.Time `json:"scheduled_start_time"`
-
     Reservations []Reservation `gorm:"foreignKey:TripID"`
 }
 

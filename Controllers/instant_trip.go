@@ -193,7 +193,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			}
 
 			reservation := models.Reservation{
-				TripID:            &resultingTrip.ID,
+				TripID:            resultingTrip.ID,
 				PassengerID:       req.PassengerID,
 				Amount:            req.Price,
 				EscrowStatus:      "pending",
