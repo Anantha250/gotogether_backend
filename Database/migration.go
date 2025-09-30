@@ -7,18 +7,18 @@ import (
 )
 
 func Migrate(db *gorm.DB) {
-    if err := db.AutoMigrate(&Models.User{},
-         &Models.Driver{}, 
-         &Models.Transaction{},
-         &Models.Trip{},
-         &Models.Report{},
-         &Models.DriverVehicle{},
-         &Models.Location{},
-         &Models.Path{},
-         &Models.Reservation{},
-         &Models.EmergencyTripRequest{},
-         ); err != nil {
-        panic("Failed to migrate database: " + err.Error())
-    }
+	if err := db.AutoMigrate(&Models.User{},
+		&Models.Driver{},
+		&Models.Transaction{},
+		&Models.Trip{},
+		&Models.Report{},
+		&Models.DriverVehicle{},
+		&Models.Location{},
+		&Models.Path{},
+		&Models.Reservation{},
+		&Models.EmergencyTripRequest{},
+		&Models.Review{},
+	); err != nil {
+		panic("Failed to migrate database: " + err.Error())
+	}
 }
-

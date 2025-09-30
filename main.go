@@ -23,7 +23,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 
+	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/joho/godotenv"
 
 	database "Softdev_Backend/database"
@@ -42,6 +44,15 @@ func main() {
 		fmt.Println("Error loading .env file:", err)
 	}
 
+	cld, err := cloudinary.NewFromParams(
+		os.Getenv("CLOUDINARY_CLOUD_NAME"),
+		os.Getenv("CLOUDINARY_API_KEY"),
+		os.Getenv("CLOUDINARY_API_SECRET"),
+	)
+	if err != nil {
+		log.Fatal("Cloudinary init failed:", err)
+	}
+
 	fmt.Println("Starting server...")
 
 	db := database.Connection()
@@ -52,7 +63,8 @@ func main() {
 
 	database.SeedLocations(db)
 
-	app := Router.Route(db, redisClient)
+	// Set up routes
+	app := Router.Route(db, cld, redisClient)
 
 
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)

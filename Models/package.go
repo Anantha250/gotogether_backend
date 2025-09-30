@@ -17,4 +17,8 @@ type TripPackage struct {
 	Passenger         User          `gorm:"foreignKey:PassengerID"`
 	PickupLocation    Location      `gorm:"foreignKey:PickupLocationID"`
 	DropoffLocation   Location      `gorm:"foreignKey:DropoffLocationID"`
+	
+	Costumer        User     `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:CostumerID;"`
+	PrickupLocation Location `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:PrickupLocationID;"`
+	DropoffLocation Location `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:DropoffLocationID;"`
 }
