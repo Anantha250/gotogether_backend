@@ -38,6 +38,26 @@ type UserSwagger struct {
 	Role    string  `json:"role"`
 }
 
+type UpdateProfileInput struct {
+    Name   string `json:"name"`
+    Phone  string `json:"phone"`
+    Gender string `json:"gender"`
+}
+
+type UpdateProfileResponse struct {
+    Message string `json:"message"`
+    User    struct {
+        ID     uint   `json:"id"`
+        Name   string `json:"name"`
+        Phone  string `json:"phone"`
+        Gender string `json:"gender"`
+    } `json:"user"`
+}
+
+type ErrorResponse struct {
+    Error string `json:"error"`
+}
+
 func FindUserByEmail(db *gorm.DB, email string) (*User, error) {
 	var user User
 	result := db.Where("email = ?", email).First(&user)

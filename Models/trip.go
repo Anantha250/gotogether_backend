@@ -35,14 +35,17 @@ type Trip struct {
 }
 
 type TripSwagger struct {
-    DriverID    uint  `json:"driver_id"`
-    PathID      uint  `json:"path_id"`
-    Amount      float64 `json:"amount"`
-    Status      string  `json:"status"`
-    CarType     string  `json:"car_type"`
-    Capacity    int     `json:"capacity"`
-    DistanceKm  float64 `json:"distance_km"`
-    DurationSec int     `json:"duration_sec"`
-    ScheduledStartTime time.Time `json:"scheduled_start_time"`
-    Reservations       []Reservation `json:"reservations"`
+    ID                uint                  `json:"id"`
+    Passenger         UserSwagger           `json:"passenger"`
+    Driver            UserSwagger           `json:"driver"`
+    Path              PathSwagger           `json:"path"`
+    DriverVehicle     DriverVehicleSwagger  `json:"driver_vehicle"`
+    Amount            float64               `json:"amount"`
+    Status            string                `json:"status"`
+    CarType           string                `json:"car_type"`
+    Capacity          int                   `json:"capacity"`
+    DistanceKm        float64               `json:"distance_km"`
+    DurationSec       int                   `json:"duration_sec"`
+    ScheduledStartTime time.Time            `json:"scheduled_start_time"`
+    Reservations      []ReservationSwagger  `json:"reservations"`
 }

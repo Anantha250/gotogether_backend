@@ -31,25 +31,9 @@ definitions:
     type: object
   controllers.ErrorResponse:
     properties:
+      error:
+        type: string
       message:
-        type: string
-    type: object
-  controllers.LoginRequestSwagger:
-    properties:
-      email:
-        type: string
-      password:
-        type: string
-    type: object
-  controllers.RegisterRequestSwagger:
-    properties:
-      confirm_password:
-        type: string
-      email:
-        type: string
-      name:
-        type: string
-      password:
         type: string
     type: object
   controllers.TopUpRequest:
@@ -78,18 +62,59 @@ definitions:
       message:
         type: string
     type: object
+  models.DriverSwagger:
+    properties:
+      driving_license:
+        type: string
+      id:
+        type: integer
+      user_id:
+        type: integer
+      vehicles:
+        items:
+          $ref: '#/definitions/models.DriverVehicleSwagger'
+        type: array
+    type: object
+  models.DriverVehicleSwagger:
+    properties:
+      description:
+        type: string
+      driver:
+        $ref: '#/definitions/models.DriverSwagger'
+      driver_id:
+        type: integer
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      license_plate:
+        type: string
+      model_vehicle:
+        type: string
+      seats:
+        type: integer
+      vehicle_type:
+        description: car, motorcycle
+        type: string
+    type: object
   models.InstantTripRequestSwagger:
     properties:
       accepted_driver_id:
         type: integer
+      dropoff_location:
+        $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
         type: integer
       expiry_time:
         type: string
       id:
         type: integer
+      passenger:
+        $ref: '#/definitions/models.UserSwagger'
       passenger_id:
         type: integer
+      pickup_location:
+        $ref: '#/definitions/models.LocationSwagger'
       pickup_location_id:
         type: integer
       price:
@@ -100,6 +125,154 @@ definitions:
         type: string
       vehicle_type:
         type: string
+    type: object
+  models.LocationSwagger:
+    properties:
+      distance:
+        type: number
+      id:
+        type: integer
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
+  models.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  models.PathSwagger:
+    properties:
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      driver_id:
+        type: integer
+      id:
+        type: integer
+      locations:
+        items:
+          $ref: '#/definitions/models.LocationSwagger'
+        type: array
+      name:
+        type: string
+    type: object
+  models.RegisterRequest:
+    properties:
+      confirm_password:
+        type: string
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        type: string
+    type: object
+  models.ReportRequestSwagger:
+    properties:
+      detail:
+        type: string
+      trip_id:
+        type: integer
+    type: object
+  models.ReservationSwagger:
+    properties:
+      amount:
+        type: number
+      boarding_time:
+        type: string
+      daily_package_id:
+        type: integer
+      dropoff_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      dropoff_location_id:
+        type: integer
+      dropoff_time:
+        type: string
+      escrow_status:
+        type: string
+      id:
+        type: integer
+      passenger:
+        $ref: '#/definitions/models.UserSwagger'
+      passenger_id:
+        type: integer
+      requested_dropoff_lat:
+        type: number
+      requested_dropoff_lng:
+        type: number
+      requested_pickup_lat:
+        type: number
+      requested_pickup_lng:
+        type: number
+      seats:
+        type: integer
+      status:
+        type: string
+      trip:
+        $ref: '#/definitions/models.TripSwagger'
+      trip_id:
+        type: integer
+    type: object
+  models.TripSwagger:
+    properties:
+      amount:
+        type: number
+      capacity:
+        type: integer
+      car_type:
+        type: string
+      distance_km:
+        type: number
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      driver_vehicle:
+        $ref: '#/definitions/models.DriverVehicleSwagger'
+      duration_sec:
+        type: integer
+      id:
+        type: integer
+      passenger:
+        $ref: '#/definitions/models.UserSwagger'
+      path:
+        $ref: '#/definitions/models.PathSwagger'
+      reservations:
+        items:
+          $ref: '#/definitions/models.ReservationSwagger'
+        type: array
+      scheduled_start_time:
+        type: string
+      status:
+        type: string
+    type: object
+  models.UpdateProfileInput:
+    properties:
+      gender:
+        type: string
+      name:
+        type: string
+      phone:
+        type: string
+    type: object
+  models.UpdateProfileResponse:
+    properties:
+      message:
+        type: string
+      user:
+        properties:
+          gender:
+            type: string
+          id:
+            type: integer
+          name:
+            type: string
+          phone:
+            type: string
+        type: object
     type: object
   models.UserSwagger:
     properties:
@@ -128,6 +301,28 @@ info:
   title: TestApi Group 23
   version: "1.0"
 paths:
+  /User/history:
+    get:
+      description: Fetch all reservations and trips for the current passenger
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Passenger trip history fetched successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to fetch trips
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get passenger trip history
+      tags:
+      - Trips
   /User/login:
     post:
       consumes:
@@ -139,16 +334,14 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/controllers.LoginRequestSwagger'
+          $ref: '#/definitions/models.LoginRequest'
       produces:
       - application/json
       responses:
         "200":
           description: User logged in successfully
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/models.UserSwagger'
         "400":
           description: Invalid request payload
           schema:
@@ -200,34 +393,135 @@ paths:
     post:
       consumes:
       - application/json
-      description: Allows a new user to register with KMITL email
+      description: Authenticate user and return JWT token
       parameters:
-      - description: Register Body
+      - description: Login Body
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/controllers.RegisterRequestSwagger'
+          $ref: '#/definitions/models.RegisterRequest'
       produces:
       - application/json
       responses:
-        "201":
-          description: User registered successfully
+        "200":
+          description: User logged in successfully
           schema:
             additionalProperties:
               type: string
             type: object
         "400":
-          description: Invalid input
+          description: Invalid request payload
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
-        "409":
-          description: Email already exists
+        "401":
+          description: Invalid email or password
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
-      summary: Register a new user
+      summary: Login user
       tags:
       - Auth
+  /admin/users/{id}/ban:
+    patch:
+      consumes:
+      - application/json
+      description: Allows an admin to ban a user by ID
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: User ID to ban
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User banned successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: 'Forbidden: Admin only'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Ban a user
+      tags:
+      - Admin
+  /driver/history:
+    get:
+      consumes:
+      - application/json
+      description: Allows an authenticated driver to fetch their trip history, including
+        reservations and reviews.
+      parameters:
+      - description: Bearer JWT token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Driver trip history fetched successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: 'Access denied: not a driver'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Failed to fetch driver trip history
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - JWT: []
+      summary: Get driver trip history
+      tags:
+      - Driver
   /instant-trips:
     post:
       consumes:
@@ -263,6 +557,11 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "404":
+          description: Location not found
+          schema:
+            additionalProperties: true
+            type: object
         "409":
           description: Insufficient balance or other conflict
           schema:
@@ -271,6 +570,124 @@ paths:
       summary: Create an Instant Trip Request
       tags:
       - Instant Trips
+  /instant-trips/{id}/accept:
+    post:
+      description: Allows a driver to accept a pending instant trip request. This
+        is a first-come, first-served action.
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Instant Trip Request ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The newly created trip object
+          schema:
+            $ref: '#/definitions/models.TripSwagger'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Request not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Request already accepted, expired, or other conflict
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Accept an Instant Trip
+      tags:
+      - Instant Trips
+  /instant-trips/board:
+    get:
+      description: Allows drivers to see available instant trip requests. Can be filtered
+        by vehicle_type.
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Filter by vehicle type (motorcycle, car, suv)
+        in: query
+        name: vehicle_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: A list of pending instant trip requests
+          schema:
+            items:
+              $ref: '#/definitions/models.InstantTripRequestSwagger'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get Instant Trip Board
+      tags:
+      - Instant Trips
+  /reports:
+    post:
+      consumes:
+      - application/json
+      description: Allows an authenticated user to submit a report, optionally linking
+        it to a trip.
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Report details
+        in: body
+        name: report_body
+        required: true
+        schema:
+          $ref: '#/definitions/models.ReportRequestSwagger'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Report submitted successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid request or detail is required
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Could not submit report
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Submit a report
+      tags:
+      - Reports
   /topup:
     post:
       consumes:
@@ -333,6 +750,49 @@ paths:
       summary: Confirm Top-Up
       tags:
       - Wallet
+  /user/profile/edit:
+    patch:
+      consumes:
+      - application/json
+      description: Allows an authenticated user to update their name, phone, or gender.
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: profile_data
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateProfileInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Profile updated successfully
+          schema:
+            $ref: '#/definitions/models.UpdateProfileResponse'
+        "400":
+          description: Invalid request body or no fields to update
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to update profile
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Update user profile
+      tags:
+      - User Profile
   /withdraw:
     post:
       consumes:

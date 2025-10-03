@@ -10,3 +10,11 @@ type Path struct {
     DriverID  *uint    `json:"driver_id,omitempty"` 
 	Driver    User    `gorm:"foreignKey:DriverID" json:"driver,omitempty"`
 }
+
+type PathSwagger struct {
+    ID        uint              `json:"id"`
+    Name      string            `json:"name"`
+    Locations []LocationSwagger `json:"locations"`
+    DriverID  *uint             `json:"driver_id,omitempty"`
+    Driver    UserSwagger       `json:"driver,omitempty"`
+}

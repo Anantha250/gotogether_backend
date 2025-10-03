@@ -243,7 +243,19 @@ func ResolveReport(db *gorm.DB) fiber.Handler {
 	}
 }
 
-// BanUser แบนผู้ใช้งาน
+// @Summary      Ban a user
+// @Description  Allows an admin to ban a user by ID
+// @Tags         Admin
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        id path int true "User ID to ban"
+// @Success      200 {object} map[string]string "User banned successfully"
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      403 {object} map[string]string "Forbidden: Admin only"
+// @Failure      404 {object} map[string]string "User not found"
+// @Failure      500 {object} map[string]string "Internal server error"
+// @Router       /admin/users/{id}/ban [patch]
 func BanUser(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var userID uint

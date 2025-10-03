@@ -18,6 +18,16 @@ import (
 	"gorm.io/gorm"
 )
 
+// @Summary      Login user
+// @Description  Authenticate user and return JWT token
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        body body models.RegisterRequest true "Login Body"
+// @Success      200 {object} map[string]string "User logged in successfully"
+// @Failure      400 {object} ErrorResponse "Invalid request payload"
+// @Failure      401 {object} ErrorResponse "Invalid email or password"
+// @Router       /User/register [post]
 func Register(c *fiber.Ctx, db *gorm.DB) error {
 	req := &models.RegisterRequest{}
 	if err := c.BodyParser(req); err != nil {
@@ -59,8 +69,8 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
-// @Param        body body LoginRequestSwagger true "Login Body"
-// @Success      200 {object} map[string]string "User logged in successfully"
+// @Param        body body models.LoginRequest true "Login Body"
+// @Success      200 {object} models.UserSwagger "User logged in successfully"
 // @Failure      400 {object} ErrorResponse "Invalid request payload"
 // @Failure      401 {object} ErrorResponse "Invalid email or password"
 // @Router       /User/login [post]
@@ -164,7 +174,18 @@ func GetUserByID(db *gorm.DB, id uint) (*models.User, error) {
 	return &user, nil
 }
 
-// front เลือกส่ง trip id
+// @Summary      Submit a report
+// @Description  Allows an authenticated user to submit a report, optionally linking it to a trip.
+// @Tags         Reports
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        report_body body models.ReportRequestSwagger true "Report details"
+// @Success      200 {object} map[string]interface{} "Report submitted successfully"
+// @Failure      400 {object} map[string]string "Invalid request or detail is required"
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      500 {object} map[string]string "Could not submit report"
+// @Router       /reports [post]
 func Report(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -205,6 +226,19 @@ func Report(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// @Summary      Update user profile
+// @Description  Allows an authenticated user to update their name, phone, or gender.
+// @Tags         User Profile
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        profile_data body models.UpdateProfileInput true "Fields to update"
+// @Success 200 {object} models.UpdateProfileResponse "Profile updated successfully"
+// @Failure 400 {object} ErrorResponse "Invalid request body or no fields to update"
+// @Failure 401 {object} ErrorResponse "Unauthorized"
+// @Failure 404 {object} ErrorResponse "User not found"
+// @Failure 500 {object} ErrorResponse "Failed to update profile"
+// @Router       /user/profile/edit [patch]
 func UpdateProfile(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -308,7 +342,14 @@ func UploadProfilePictureCloudinary(db *gorm.DB, cld *cloudinary.Cloudinary) fib
 		})
 	}
 }
-
+// @Summary      Get passenger trip history
+// @Description  Fetch all reservations and trips for the current passenger
+// @Tags         Trips
+// @Produce      json
+// @Success      200 {object} map[string]interface{} "Passenger trip history fetched successfully"
+// @Failure      404 {object} ErrorResponse "User not found"
+// @Failure      500 {object} ErrorResponse "Failed to fetch trips"
+// @Router       /User/history [get]
 func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)

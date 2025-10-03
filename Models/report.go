@@ -12,3 +12,9 @@ type Report struct {
 	ReporterUser User `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:ReporterUserID;"`
 	Trip         Trip `gorm:"constraint:OnUpdate:CASCADE,OnDelete:CASCADE;foreignKey:TripID;"`
 }
+
+type ReportRequestSwagger struct {
+    Detail string  `json:"detail"`
+    TripID *uint   `json:"trip_id,omitempty"`
+}
+

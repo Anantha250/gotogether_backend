@@ -162,6 +162,19 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// @Summary      Get driver trip history
+// @Description  Allows an authenticated driver to fetch their trip history, including reservations and reviews.
+// @Tags         Driver
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer JWT token"
+// @Success      200 {object} map[string]interface{} "Driver trip history fetched successfully"
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      403 {object} map[string]string "Access denied: not a driver"
+// @Failure      404 {object} map[string]string "User not found"
+// @Failure      500 {object} map[string]string "Failed to fetch driver trip history"
+// @Security     JWT
+// @Router       /driver/history [get]
 func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)

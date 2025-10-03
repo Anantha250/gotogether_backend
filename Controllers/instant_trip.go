@@ -24,7 +24,7 @@ type CreateInstantTripRequest struct {
 // @Produce      json
 // @Param        Authorization header string true "Bearer Token"
 // @Param        trip_request body CreateInstantTripRequest true "Instant Trip Request Body"
-// @Success      201 {object} models.InstantTripRequest "Successfully created the instant trip request"
+// @Success      201 {object} models.InstantTripRequestSwagger "Successfully created the instant trip request"
 // @Failure      400 {object} map[string]interface{} "Invalid input format or validation failed"
 // @Failure      401 {object} map[string]interface{} "Unauthorized"
 // @Failure      404 {object} map[string]interface{} "Location not found"
@@ -106,7 +106,7 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 // @Produce      json
 // @Param        Authorization header string true "Bearer Token"
 // @Param        vehicle_type query string false "Filter by vehicle type (motorcycle, car, suv)"
-// @Success      200 {array} models.InstantTripRequest "A list of pending instant trip requests"
+// @Success      200 {array} models.InstantTripRequestSwagger "A list of pending instant trip requests"
 // @Failure      401 {object} map[string]interface{} "Unauthorized"
 // @Router       /instant-trips/board [get]
 func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
@@ -135,7 +135,7 @@ func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 // @Produce      json
 // @Param        Authorization header string true "Bearer Token"
 // @Param        id path int true "Instant Trip Request ID"
-// @Success      200 {object} models.Trip "The newly created trip object"
+// @Success      200 {object} models.TripSwagger "The newly created trip object"
 // @Failure      401 {object} map[string]interface{} "Unauthorized"
 // @Failure      404 {object} map[string]interface{} "Request not found"
 // @Failure      409 {object} map[string]interface{} "Request already accepted, expired, or other conflict"
