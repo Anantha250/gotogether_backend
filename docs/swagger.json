@@ -15,8 +15,8 @@
         },
         "version": "1.0"
     },
-    "host": "ebba2945d095.ngrok-free.app",
-    "schemes": ["https"],
+    "host": "100.114.91.128:5000",
+    "schemes": ["http"],
     "paths": {
         "/User/history": {
             "get": {

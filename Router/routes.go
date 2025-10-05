@@ -19,8 +19,8 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Static("/uploads", "./uploads")
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173,https://ebba2945d095.ngrok-free.app",
-		AllowMethods:     "GET,POST,PUT,DELETE",
+		AllowOrigins:     "http://localhost:5173,http://100.114.91.128:5000",
+		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
 		AllowHeaders:     "Authorization, Content-Type",
 		AllowCredentials: true,
 	}))
