@@ -15,7 +15,7 @@
         },
         "version": "1.0"
     },
-    "host": "100.114.91.128:5000",
+    "host": "129.150.62.182:5000",
     "schemes": ["http"],
     "paths": {
         "/User/history": {

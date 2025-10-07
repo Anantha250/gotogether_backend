@@ -1272,7 +1272,7 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "100.114.91.128:5000",
+	Host:             "129.150.62.182:5000",
 	BasePath:         "/",
 	Schemes:          []string{"http"},
 	Title:            "TestApi Group 23",
