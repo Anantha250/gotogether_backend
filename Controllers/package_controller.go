@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"Softdev_Backend/models"
+	"Softdev_Backend/services"
 	"errors"
 	"math"
 	"time"
@@ -100,9 +101,13 @@ func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 		if err := db.Create(&newRequest).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to create passenger request"})
 		}
+
+		go services.MatchDeclarativeTrips(db)
+
 		return c.Status(fiber.StatusCreated).JSON(newRequest)
 	}
 }
+
 
 func GetMyDriverOffers(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -122,6 +127,7 @@ func GetMyDriverOffers(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(offers)
 	}
 }
+
 
 func CancelDriverOffer(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -165,6 +171,8 @@ func GetMyPassengerRequests(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(requests)
 	}
 }
+
+
 func CancelPassengerRequest(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)

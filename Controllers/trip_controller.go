@@ -233,8 +233,6 @@ func GetVehiclesByDriverID(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
-
 func GetAllLocations(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         var locations []models.Location

@@ -31,13 +31,13 @@ import (
 
 	database "Softdev_Backend/database"
 	Router "Softdev_Backend/router"
-	"Softdev_Backend/service"
+	"Softdev_Backend/services"
 
 	_ "Softdev_Backend/docs"
+
 	fiberSwagger "github.com/swaggo/fiber-swagger"
 
 	_ "gorm.io/gorm"
-
 )
 
 func main() {
