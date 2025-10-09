@@ -106,8 +106,8 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Name:     "AuthToken",
 		Value:    tokenString,
 		HTTPOnly: true,
-		Secure:   false,       // localhost ต้อง false
-		SameSite: "Lax",       // หรือ "None" กับ Secure:false ก็ได้
+		Secure:   false,   
+		SameSite: "None",     
 		Expires:  time.Now().Add(24 * time.Hour),
 	})
 
