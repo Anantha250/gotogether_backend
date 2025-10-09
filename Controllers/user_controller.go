@@ -65,7 +65,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 }
 
 // @Summary      Login User 
-// @Description  Authenticate user and return JWT token
+// @Description  Authenticate user and return JWT token 
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
