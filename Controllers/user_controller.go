@@ -64,7 +64,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 	return c.Status(201).JSON(fiber.Map{"message": "User registered successfully"})
 }
 
-// @Summary      Login user
+// @Summary      Login User 
 // @Description  Authenticate user and return JWT token
 // @Tags         Auth
 // @Accept       json
