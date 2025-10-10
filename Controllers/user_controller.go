@@ -51,6 +51,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		Email:    req.Email,
 		Password: req.Password,
 		Name:     req.Name,
+		Gender:   req.Gender,
 		Role:     models.RoleUser,
 	})
 
@@ -378,18 +379,8 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 		if err := db.
 			Preload("Trip.Path").
 			Preload("Trip.Driver").
-			Preload("Trip.DriverVehicles").
-			Where("passenger_id = ?", userID).
-			Order("created_at desc").
-			Find(&reservations).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
-		}
-
-		if err := db.
-			Preload("Trip.Path").
-			Preload("Trip.Driver").
-			Preload("Trip.DriverVehicles").
-			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}). // <-- เพิ่ม filter
+			Preload("Trip.DriverVehicle").
+			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}).
 			Order("created_at desc").
 			Find(&reservations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
@@ -400,7 +391,6 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 		for _, res := range reservations {
 			trip := res.Trip
 
-			// Map driver vehicle
 			var driverVehicle dto.DriverVehicleResponse
 			if trip.DriverVehicle.ID != 0 {
 				driverVehicle = dto.DriverVehicleResponse{
@@ -413,7 +403,6 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 				}
 			}
 
-			// ดึงรีวิวของ trip จาก review
 			var review []models.Review
 			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&review).Error; err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
