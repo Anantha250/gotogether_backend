@@ -64,8 +64,8 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 	return c.Status(201).JSON(fiber.Map{"message": "User registered successfully"})
 }
 
-// @Summary      Login User 
-// @Description  Authenticate user and return JWT token 
+// @Summary      Login User
+// @Description  Authenticate user and return JWT token
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -106,8 +106,8 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Name:     "AuthToken",
 		Value:    tokenString,
 		HTTPOnly: true,
-		Secure:   false,   
-		SameSite: "None",     
+		Secure:   false,
+		SameSite: "None",
 		Expires:  time.Now().Add(24 * time.Hour),
 	})
 
@@ -136,10 +136,10 @@ func Profile(c *fiber.Ctx, db *gorm.DB) error {
 		return c.SendStatus(fiber.StatusInternalServerError)
 	}
 	return c.JSON(fiber.Map{"name": selected_user.Name,
-		"email": selected_user.Email,
-		"id":    selected_user.ID,
-		"balance": selected_user.Balance,
-		"role": selected_user.Role,
+		"email":           selected_user.Email,
+		"id":              selected_user.ID,
+		"balance":         selected_user.Balance,
+		"role":            selected_user.Role,
 		"profile_picture": selected_user.ProfilePicture,
 	})
 }
@@ -300,7 +300,19 @@ func UpdateProfile(db *gorm.DB) fiber.Handler {
 	}
 }
 
-// อัปโหลดรูปไป Cloudinary
+// @Summary      Upload user profile picture
+// @Description  Uploads a profile picture to Cloudinary and updates user's profile
+// @Tags         User Profile
+// @Accept       multipart/form-data
+// @Produce      json
+// @Param        profile_picture formData file true "Profile Picture"
+// @Success      200 {object} map[string]interface{} "Profile picture updated successfully"
+// @Failure      400 {object} ErrorResponse "Profile picture is required"
+// @Failure      401 {object} ErrorResponse "Unauthorized"
+// @Failure      404 {object} ErrorResponse "User not found"
+// @Failure      500 {object} ErrorResponse "Failed to upload/update profile picture"
+// @Router       /user/profile/edit-picture [post]
+// @Security     BearerAuth
 func UploadProfilePictureCloudinary(db *gorm.DB, cld *cloudinary.Cloudinary) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -344,6 +356,7 @@ func UploadProfilePictureCloudinary(db *gorm.DB, cld *cloudinary.Cloudinary) fib
 		})
 	}
 }
+
 // @Summary      Get passenger trip history
 // @Description  Fetch all reservations and trips for the current passenger
 // @Tags         Trips
@@ -367,6 +380,16 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 			Preload("Trip.Driver").
 			Preload("Trip.DriverVehicles").
 			Where("passenger_id = ?", userID).
+			Order("created_at desc").
+			Find(&reservations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
+		}
+
+		if err := db.
+			Preload("Trip.Path").
+			Preload("Trip.Driver").
+			Preload("Trip.DriverVehicles").
+			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}). // <-- เพิ่ม filter
 			Order("created_at desc").
 			Find(&reservations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
