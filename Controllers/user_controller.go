@@ -107,6 +107,7 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 		Value:    tokenString,
 		HTTPOnly: false,
 		Secure:   false,
+		SameSite: "Lax",
 		Expires:  time.Now().Add(24 * time.Hour),
 	})
 
