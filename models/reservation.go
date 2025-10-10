@@ -40,10 +40,10 @@ type ReservationSwagger struct {
     Amount             float64               `json:"amount"`
     // Trip               TripSwagger           `json:"trip"`    
     Passenger          UserSwagger           `json:"passenger"`  
-    RequestedPickupLat  float64              `json:"requested_pickup_lat"`
-    RequestedPickupLng  float64              `json:"requested_pickup_lng"`
-    RequestedDropoffLat float64              `json:"requested_dropoff_lat"`
-    RequestedDropoffLng float64              `json:"requested_dropoff_lng"`
+    // RequestedPickupLat  float64              `json:"requested_pickup_lat"`
+    // RequestedPickupLng  float64              `json:"requested_pickup_lng"`
+    // RequestedDropoffLat float64              `json:"requested_dropoff_lat"`
+    // RequestedDropoffLng float64              `json:"requested_dropoff_lng"`
     DropoffLocationID  uint                  `json:"dropoff_location_id"`
     DropoffLocation    LocationSwagger       `json:"dropoff_location,omitempty"` 
     DailyPackageID     *uint                 `json:"daily_package_id,omitempty"`
