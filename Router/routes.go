@@ -96,7 +96,6 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
 
-
 	packageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
 
 	// Driver
@@ -116,7 +115,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	instantTripGroup.Post("/", Controller.CreateInstantTrip(db))
 	instantTripGroup.Get("/board", Controller.GetInstantTripBoard(db))
 	instantTripGroup.Post("/:id/accept", Controller.AcceptInstantTrip(db))
-		
+
 	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))
 
 	app.Post("/user/profile/edit-picture", Middleware.JWT_Handler(), Controller.UploadProfilePictureCloudinary(db, cld))
@@ -136,5 +135,15 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	wsc := Controller.NewWebSocketController(db, rdc)
 	app.Get("/ws/driver", websocket.New(wsc.DriverSocket))
 	app.Get("/ws/passenger", websocket.New(wsc.PassengerSocket))
+
+	app.Post("/test/add-driver-package", Controller.AddDriverPackage(db))
+	app.Get("/test/driver-package", Controller.GetDriverPackage(db))
+	app.Post("/test/add-passenger-package", Controller.AddPassengerPackage(db))
+	app.Post("/test/create-path", Controller.CreatePath(db))
+	app.Post("/test/add-driver-acc", Controller.AddDriverAccount(db))
+	app.Get("/test/path", Controller.GetPath(db))
+
+	app.Get("/test/test_endpoint", Controller.TestEndpoint(db))
+
 	return app
 }
