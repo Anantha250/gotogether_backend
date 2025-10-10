@@ -285,6 +285,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/driver/apply": {
+            "post": {
+                "description": "Create a driver profile and register a vehicle for the user",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Apply to become a driver",
+                "parameters": [
+                    {
+                        "description": "Driver Application Request",
+                        "name": "driver",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.DriverRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Driver application successful",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ApplyDriverResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or missing fields",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "User not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "User is already a driver",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/driver/history": {
             "get": {
                 "security": [
@@ -669,6 +739,65 @@ const docTemplate = `{
                 }
             }
         },
+        "/reservation/{id}/boarding": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When passenger confirms boarding, save the current time to Reservation.BoardingTime",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Confirm passenger boarding time",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Boarding time recorded successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update boarding time",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/topup": {
             "post": {
                 "description": "Generate a QR code for top-up",
@@ -946,6 +1075,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/{id}/rating": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Allows a passenger to rate and comment on a driver after a trip",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Submit a review for a driver",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Review Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ReviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Review submitted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Could not submit review",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/user/profile/edit": {
             "patch": {
                 "description": "Allows an authenticated user to update their name, phone, or gender.",
@@ -1004,6 +1203,68 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Failed to update profile",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/profile/edit-picture": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Uploads a profile picture to Cloudinary and updates user's profile",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Profile"
+                ],
+                "summary": "Upload user profile picture",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Profile Picture",
+                        "name": "profile_picture",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Profile picture updated successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Profile picture is required",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "User not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to upload/update profile picture",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
@@ -1072,6 +1333,20 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "controllers.ApplyDriverResponse": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "$ref": "#/definitions/models.DriverSwagger"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
         "controllers.ConfirmTopUpRequest": {
             "type": "object",
             "properties": {
@@ -1115,6 +1390,29 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.DriverRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "driving_license": {
+                    "type": "string"
+                },
+                "license_plate": {
+                    "type": "string"
+                },
+                "model_vehicle": {
+                    "type": "string"
+                },
+                "seats": {
+                    "type": "integer"
+                },
+                "vehicle_type": {
+                    "type": "string"
+                }
+            }
+        },
         "controllers.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1123,6 +1421,17 @@ const docTemplate = `{
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "controllers.ReviewRequest": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "integer"
                 }
             }
         },
@@ -1193,6 +1502,37 @@ const docTemplate = `{
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "dto.ReviewResponse": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.DriverSwagger": {
+            "type": "object",
+            "properties": {
+                "driving_license": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                },
+                "vehicles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.DriverVehicleSwagger"
+                    }
                 }
             }
         },
@@ -1371,6 +1711,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/models.LocationSwagger"
                 },
                 "dropoff_location_id": {
+                    "description": "RequestedPickupLat  float64              ` + "`" + `json:\"requested_pickup_lat\"` + "`" + `\nRequestedPickupLng  float64              ` + "`" + `json:\"requested_pickup_lng\"` + "`" + `\nRequestedDropoffLat float64              ` + "`" + `json:\"requested_dropoff_lat\"` + "`" + `\nRequestedDropoffLng float64              ` + "`" + `json:\"requested_dropoff_lng\"` + "`" + `",
                     "type": "integer"
                 },
                 "dropoff_time": {
@@ -1383,31 +1724,21 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "passenger": {
-                    "$ref": "#/definitions/models.UserSwagger"
+                    "description": "Trip               TripSwagger           ` + "`" + `json:\"trip\"` + "`" + `",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.UserSwagger"
+                        }
+                    ]
                 },
                 "passenger_id": {
                     "type": "integer"
-                },
-                "requested_dropoff_lat": {
-                    "type": "number"
-                },
-                "requested_dropoff_lng": {
-                    "type": "number"
-                },
-                "requested_pickup_lat": {
-                    "type": "number"
-                },
-                "requested_pickup_lng": {
-                    "type": "number"
                 },
                 "seats": {
                     "type": "integer"
                 },
                 "status": {
                     "type": "string"
-                },
-                "trip": {
-                    "$ref": "#/definitions/models.TripSwagger"
                 },
                 "trip_id": {
                     "type": "integer"
@@ -1531,9 +1862,9 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "129.150.62.182:8888",
+	Host:             "localhost:5000",
 	BasePath:         "/",
-	Schemes:          []string{"http"},
+	Schemes:          []string{},
 	Title:            "TestApi Group 23",
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",

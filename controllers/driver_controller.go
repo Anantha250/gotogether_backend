@@ -28,6 +28,12 @@ type AddVehicleRequest struct {
 	Description  string `json:"description" validate:"required"`
 }
 
+type ApplyDriverResponse struct {
+	Message string        `json:"message"`
+	Role    string        `json:"role"`
+	Driver  models.DriverSwagger `json:"driver"`
+}
+
 // ApplyDriver godoc
 // @Summary      Apply to become a driver
 // @Description  Create a driver profile and register a vehicle for the user
@@ -35,16 +41,12 @@ type AddVehicleRequest struct {
 // @Accept       json
 // @Produce      json
 // @Param        driver body DriverRequest true "Driver Application Request"
-// @Success      201 {object} struct{
-//   Message string `json:"message"`
-//   Role    string `json:"role"`
-//   Driver  DriverSwagger `json:"driver"`
-// } "Driver application successful"
+// @Success      201 {object} ApplyDriverResponse "Driver application successful"
 // @Failure      400 {object} map[string]string "Invalid request or missing fields"
 // @Failure      404 {object} map[string]string "User not found"
 // @Failure      409 {object} map[string]string "User is already a driver"
 // @Failure      500 {object} map[string]string "Internal server error"
-// @Router       /apply-driver [post]
+// @Router       /driver/apply [post]
 func ApplyDriver(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         userID := c.Locals("user_id").(uint)

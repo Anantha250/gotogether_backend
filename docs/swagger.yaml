@@ -1,5 +1,14 @@
 basePath: /
 definitions:
+  controllers.ApplyDriverResponse:
+    properties:
+      driver:
+        $ref: '#/definitions/models.DriverSwagger'
+      message:
+        type: string
+      role:
+        type: string
+    type: object
   controllers.ConfirmTopUpRequest:
     properties:
       transaction_id:
@@ -29,12 +38,34 @@ definitions:
     - pickup_location_id
     - vehicle_type
     type: object
+  controllers.DriverRequest:
+    properties:
+      description:
+        type: string
+      driving_license:
+        type: string
+      license_plate:
+        type: string
+      model_vehicle:
+        type: string
+      seats:
+        type: integer
+      vehicle_type:
+        type: string
+    type: object
   controllers.ErrorResponse:
     properties:
       error:
         type: string
       message:
         type: string
+    type: object
+  controllers.ReviewRequest:
+    properties:
+      comment:
+        type: string
+      score:
+        type: integer
     type: object
   controllers.TopUpRequest:
     properties:
@@ -81,6 +112,26 @@ definitions:
         type: integer
       message:
         type: string
+    type: object
+  dto.ReviewResponse:
+    properties:
+      comment:
+        type: string
+      score:
+        type: integer
+    type: object
+  models.DriverSwagger:
+    properties:
+      driving_license:
+        type: string
+      id:
+        type: integer
+      user_id:
+        type: integer
+      vehicles:
+        items:
+          $ref: '#/definitions/models.DriverVehicleSwagger'
+        type: array
     type: object
   models.DriverVehicleSwagger:
     properties:
@@ -197,6 +248,11 @@ definitions:
       dropoff_location:
         $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
+        description: |-
+          RequestedPickupLat  float64              `json:"requested_pickup_lat"`
+          RequestedPickupLng  float64              `json:"requested_pickup_lng"`
+          RequestedDropoffLat float64              `json:"requested_dropoff_lat"`
+          RequestedDropoffLng float64              `json:"requested_dropoff_lng"`
         type: integer
       dropoff_time:
         type: string
@@ -205,23 +261,15 @@ definitions:
       id:
         type: integer
       passenger:
-        $ref: '#/definitions/models.UserSwagger'
+        allOf:
+        - $ref: '#/definitions/models.UserSwagger'
+        description: Trip               TripSwagger           `json:"trip"`
       passenger_id:
         type: integer
-      requested_dropoff_lat:
-        type: number
-      requested_dropoff_lng:
-        type: number
-      requested_pickup_lat:
-        type: number
-      requested_pickup_lng:
-        type: number
       seats:
         type: integer
       status:
         type: string
-      trip:
-        $ref: '#/definitions/models.TripSwagger'
       trip_id:
         type: integer
     type: object
@@ -292,7 +340,7 @@ definitions:
       role:
         type: string
     type: object
-host: 129.150.62.182:8888
+host: localhost:5000
 info:
   contact:
     email: support@swagger.io
@@ -478,6 +526,52 @@ paths:
       summary: Ban a user
       tags:
       - Admin
+  /driver/apply:
+    post:
+      consumes:
+      - application/json
+      description: Create a driver profile and register a vehicle for the user
+      parameters:
+      - description: Driver Application Request
+        in: body
+        name: driver
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DriverRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Driver application successful
+          schema:
+            $ref: '#/definitions/controllers.ApplyDriverResponse'
+        "400":
+          description: Invalid request or missing fields
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: User is already a driver
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Apply to become a driver
+      tags:
+      - Driver
   /driver/history:
     get:
       consumes:
@@ -740,6 +834,44 @@ paths:
       summary: Submit a report
       tags:
       - Reports
+  /reservation/{id}/boarding:
+    post:
+      description: When passenger confirms boarding, save the current time to Reservation.BoardingTime
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Boarding time recorded successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Reservation not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to update boarding time
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm passenger boarding time
+      tags:
+      - Trips
   /topup:
     post:
       consumes:
@@ -802,6 +934,51 @@ paths:
       summary: Confirm Top-Up
       tags:
       - Wallet
+  /trips/{id}/rating:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to rate and comment on a driver after a trip
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.ReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Review submitted successfully
+          schema:
+            $ref: '#/definitions/dto.ReviewResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Trip not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Could not submit review
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Submit a review for a driver
+      tags:
+      - Trips
   /trips/create:
     post:
       consumes:
@@ -966,6 +1143,46 @@ paths:
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Update user profile
+      tags:
+      - User Profile
+  /user/profile/edit-picture:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a profile picture to Cloudinary and updates user's profile
+      parameters:
+      - description: Profile Picture
+        in: formData
+        name: profile_picture
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Profile picture updated successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Profile picture is required
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to upload/update profile picture
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload user profile picture
       tags:
       - User Profile
   /withdraw:
