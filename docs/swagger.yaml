@@ -526,7 +526,7 @@ paths:
       summary: Ban a user
       tags:
       - Admin
-  /driver/apply:
+  /apply-driver:
     post:
       consumes:
       - application/json

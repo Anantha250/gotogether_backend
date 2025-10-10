@@ -285,7 +285,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/driver/apply": {
+        "/apply-driver": {
             "post": {
                 "description": "Create a driver profile and register a vehicle for the user",
                 "consumes": [
