@@ -13,11 +13,11 @@ import (
 type DriverRequest struct {
 	DrivingLicense string `json:"driving_license"`
 
-	VehicleType  string `json:"vehicle_type"`
-	ModelVehicle string `json:"model_vehicle"`
-	LicensePlate string `json:"license_plate"`
-	Seats        int    `json:"seats"`
-	Description  string `json:"description"`
+	VehicleType  string `json:"vehicle_type" validate:"required,oneof=motorcycle car suv"`
+	ModelVehicle string `json:"model_vehicle" validate:"required"`
+	LicensePlate string `json:"license_plate" validate:"required"`
+	Seats        int    `json:"seats" validate:"required,gte=1"`
+	Description  string `json:"description" validate:"required"`
 }
 
 type AddVehicleRequest struct {
