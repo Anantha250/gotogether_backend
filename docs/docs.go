@@ -355,6 +355,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/driver/AddVehicle": {
+            "post": {
+                "description": "Allows an existing driver to add a new vehicle (maximum 3 vehicles per driver)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Add a new vehicle to driver profile",
+                "parameters": [
+                    {
+                        "description": "Vehicle information",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.AddVehicleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "New vehicle added successfully",
+                        "schema": {
+                            "$ref": "#/definitions/models.DriverSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Vehicle limit reached",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Driver profile not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "License plate already exists",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/driver/history": {
             "get": {
                 "security": [
@@ -1333,6 +1397,39 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "controllers.AddVehicleRequest": {
+            "type": "object",
+            "required": [
+                "description",
+                "license_plate",
+                "model_vehicle",
+                "seats",
+                "vehicle_type"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "license_plate": {
+                    "type": "string"
+                },
+                "model_vehicle": {
+                    "type": "string"
+                },
+                "seats": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "enum": [
+                        "motorcycle",
+                        "car",
+                        "suv"
+                    ]
+                }
+            }
+        },
         "controllers.ApplyDriverResponse": {
             "type": "object",
             "properties": {
@@ -1864,7 +1961,7 @@ var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
 	Host:             "129.150.62.182:8888",
 	BasePath:         "/",
-	Schemes:          []string{"http"},
+	Schemes:          []string{},
 	Title:            "TestApi Group 23",
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",

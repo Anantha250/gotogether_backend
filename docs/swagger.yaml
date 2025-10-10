@@ -1,5 +1,29 @@
 basePath: /
 definitions:
+  controllers.AddVehicleRequest:
+    properties:
+      description:
+        type: string
+      license_plate:
+        type: string
+      model_vehicle:
+        type: string
+      seats:
+        minimum: 1
+        type: integer
+      vehicle_type:
+        enum:
+        - motorcycle
+        - car
+        - suv
+        type: string
+    required:
+    - description
+    - license_plate
+    - model_vehicle
+    - seats
+    - vehicle_type
+    type: object
   controllers.ApplyDriverResponse:
     properties:
       driver:
@@ -570,6 +594,49 @@ paths:
               type: string
             type: object
       summary: Apply to become a driver
+      tags:
+      - Driver
+  /driver/AddVehicle:
+    post:
+      consumes:
+      - application/json
+      description: Allows an existing driver to add a new vehicle (maximum 3 vehicles
+        per driver)
+      parameters:
+      - description: Vehicle information
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.AddVehicleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: New vehicle added successfully
+          schema:
+            $ref: '#/definitions/models.DriverSwagger'
+        "400":
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Vehicle limit reached
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Driver profile not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "409":
+          description: License plate already exists
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Add a new vehicle to driver profile
       tags:
       - Driver
   /driver/history:

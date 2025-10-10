@@ -141,68 +141,108 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 
 
 
+// AddVehicle godoc
+// @Summary      Add a new vehicle to driver profile
+// @Description  Allows an existing driver to add a new vehicle (maximum 3 vehicles per driver)
+// @Tags         Driver
+// @Accept       json
+// @Produce      json
+// @Param        body  body      AddVehicleRequest  true  "Vehicle information"
+// @Success      201   {object}  models.DriverSwagger "New vehicle added successfully"
+// @Failure      400   {object}  ErrorResponse "Invalid input"
+// @Failure      403   {object}  ErrorResponse "Vehicle limit reached"
+// @Failure      404   {object}  ErrorResponse "Driver profile not found"
+// @Failure      409   {object}  ErrorResponse "License plate already exists"
+// @Failure      500   {object}  ErrorResponse "Internal server error"
+// @Router       /driver/AddVehicle [post]
 func AddVehicle(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(uint)
+    return func(c *fiber.Ctx) error {
+        userID := c.Locals("user_id").(uint)
 
-		var req AddVehicleRequest
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
-		}
-		if err := validate.Struct(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
-		}
+        var req AddVehicleRequest
+        if err := c.BodyParser(&req); err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
+        }
 
-		var newVehicle models.DriverVehicle
-		err := db.Transaction(func(tx *gorm.DB) error {
-			var driver models.Driver
-			if err := tx.First(&driver, "user_id = ?", userID).Error; err != nil {
-				return errors.New("driver profile not found")
-			}
+        if err := validate.Struct(&req); err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
+        }
 
-			var vehicleCount int64
-			tx.Model(&models.DriverVehicle{}).Where("driver_id = ?", driver.ID).Count(&vehicleCount)
-			if vehicleCount >= 3 {
-				return errors.New("vehicle limit reached: you cannot add more than 3 vehicles")
-			}
+        var driverData models.Driver
+        var newVehicle models.DriverVehicle
 
-			var existingVehicle models.DriverVehicle
-			if err := tx.Where("license_plate = ?", req.LicensePlate).First(&existingVehicle).Error; err == nil {
-				return errors.New("license plate already exists in the system")
-			}
+        err := db.Transaction(func(tx *gorm.DB) error {
+            if err := tx.Preload("Vehicles").First(&driverData, "user_id = ?", userID).Error; err != nil {
+                return errors.New("driver profile not found")
+            }
+            if len(driverData.Vehicles) >= 3 {
+                return errors.New("vehicle limit reached: you cannot add more than 3 vehicles")
+            }
 
-			newVehicle = models.DriverVehicle{
-				DriverID:     driver.ID,
-				VehicleType:  req.VehicleType,
-				ModelVehicle: req.ModelVehicle,
-				LicensePlate: req.LicensePlate,
-				Seats:        req.Seats,
-				Description:  req.Description,
-				IsActive:     false,
-			}
+            var existingVehicle models.DriverVehicle
+            if err := tx.Where("license_plate = ?", req.LicensePlate).First(&existingVehicle).Error; err == nil {
+                return errors.New("license plate already exists in the system")
+            }
 
-			if err := tx.Create(&newVehicle).Error; err != nil {
-				return errors.New("failed to save the new vehicle")
-			}
+            newVehicle = models.DriverVehicle{
+                DriverID:     driverData.ID,
+                VehicleType:  req.VehicleType,
+                ModelVehicle: req.ModelVehicle,
+                LicensePlate: req.LicensePlate,
+                Seats:        req.Seats,
+                Description:  req.Description,
+                IsActive:     false,
+            }
 
-			return nil
-		})
+            if err := tx.Create(&newVehicle).Error; err != nil {
+                return errors.New("failed to save the new vehicle")
+            }
 
-		if err != nil {
-			if err.Error() == "driver profile not found" {
-				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "vehicle limit reached: you cannot add more than 3 vehicles" {
-				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "license plate already exists in the system" {
-				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
-			}
-		}
+            return nil
+        })
 
-		return c.Status(fiber.StatusCreated).JSON(newVehicle)
-	}
+        if err != nil {
+            switch err.Error() {
+            case "driver profile not found":
+                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+            case "vehicle limit reached: you cannot add more than 3 vehicles":
+                return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": err.Error()})
+            case "license plate already exists in the system":
+                return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+            default:
+                return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+            }
+        }
+
+        driverData.Vehicles = append(driverData.Vehicles, newVehicle)
+
+        driverSwagger := models.DriverSwagger{
+            ID:             driverData.ID,
+            UserID:         driverData.UserID,
+            DrivingLicense: driverData.DrivingLicense,
+            Vehicles:       make([]models.DriverVehicleSwagger, len(driverData.Vehicles)),
+        }
+
+        for i, v := range driverData.Vehicles {
+            driverSwagger.Vehicles[i] = models.DriverVehicleSwagger{
+                ID:           v.ID,
+                DriverID:     v.DriverID,
+                VehicleType:  v.VehicleType,
+                ModelVehicle: v.ModelVehicle,
+                LicensePlate: v.LicensePlate,
+                Seats:        v.Seats,
+                Description:  v.Description,
+                IsActive:     v.IsActive,
+            }
+        }
+
+        return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+            "message": "Vehicle added successfully!",
+            "driver":  driverSwagger,
+        })
+    }
 }
+
 
 // @Summary      Get driver trip history
 // @Description  Allows an authenticated driver to fetch their trip history, including reservations and reviews.
