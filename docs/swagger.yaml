@@ -292,7 +292,7 @@ definitions:
       role:
         type: string
     type: object
-host: localhost:5000
+host: 129.150.62.182:8888
 info:
   contact:
     email: support@swagger.io

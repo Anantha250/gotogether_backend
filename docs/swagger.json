@@ -15,7 +15,8 @@
         },
         "version": "1.0"
     },
-    "host": "localhost:5000",
+    "host": "129.150.62.182:8888",
+    "schemes": ["http"],
     "basePath": "/",
     "paths": {
         "/User/history": {
