@@ -60,9 +60,9 @@ type FindAndJoinRequest struct {
 	DestLat   float64 `json:"dest_lat" validate:"required"`
 	DestLng   float64 `json:"dest_lng" validate:"required"`
 
-	DesiredDepartureTime *time.Time `json:"desired_departure_time,omitempty"`
+	DesiredDepartureTime *time.Time `json:"desired_departure_time"`
 	SeatsRequired        int        `json:"seats_required" validate:"gte=1"`
-	VehicleType          *string    `json:"vehicle_type,omitempty"`
+	VehicleType          *string    `json:"vehicle_type"`
 }
 
 // CreateTrip godoc
@@ -478,31 +478,38 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 // @Router       /trips/view/status [get]
 func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
 		status := c.Query("status")
+
 		var trips []models.Trip
 
-		query := db.Preload("Path.Locations").
+		query := db.
+			Preload("Path.Locations").
 			Preload("Driver").
 			Preload("DriverVehicle").
 			Preload("Reservations.Passenger").
 			Preload("Reservations.DropoffLocation")
 
+		query = query.Joins("LEFT JOIN reservations ON reservations.trip_id = trips.id").
+			Where("trips.driver_id = ? OR reservations.passenger_id = ?", userID, userID)
+
 		if status != "" {
-			query = query.Where("status = ?", status)
+			query = query.Where("trips.status = ?", status)
 		}
 
-		if err := query.Find(&trips).Error; err != nil {
+		if err := query.Distinct().Find(&trips).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
 		}
-
+		
 		swaggerTrips := make([]models.TripSwagger, len(trips))
 		for i, t := range trips {
-			swaggerTrips[i] = MapTripToSwagger(t) // จะใช้ mapReservationsToSwagger ที่ clean แล้ว
+			swaggerTrips[i] = MapTripToSwagger(t)
 		}
 
 		return c.JSON(swaggerTrips)
 	}
 }
+
 
 
 

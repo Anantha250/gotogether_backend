@@ -85,7 +85,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Get("/view", Controller.GetALLTrips(db))
 		trip.Get("/view/status", Controller.GetTripsByStatus(db))
 		trip.Get("/view/:id", Controller.GetTripByID(db))
-		trip.Post("/:id/book", Controller.FindAndJoinTrip(db))
+		trip.Post("/book", Controller.FindAndJoinTrip(db))
 		trip.Post("/reservations/:id/confirm", Controller.ConfirmReservation(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
 		trip.Post("/start/:id", Controller.StartTrip(db))
