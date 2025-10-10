@@ -330,7 +330,6 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 			ID:        trip.Path.ID,
 			Name:      trip.Path.Name,
 			Locations: mapLocationsToSwagger(trip.Path.Locations),
-			Driver:    mapUserToSwagger(&trip.Path.Driver),
 		},
 		DriverVehicle:      mapDriverVehicleToSwagger(&trip.DriverVehicle),
 		Amount:             trip.Amount,
