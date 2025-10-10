@@ -103,7 +103,7 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
-		var req AddVehicleRequest // ใช้ Struct ที่แก้ไขแล้ว
+		var req AddVehicleRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
 		}
