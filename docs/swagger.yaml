@@ -50,6 +50,26 @@ definitions:
       transaction_id:
         type: integer
     type: object
+  controllers.TripCreationRequest:
+    properties:
+      available_seats:
+        type: integer
+      location_ids:
+        items:
+          type: integer
+        minItems: 2
+        type: array
+      path_name:
+        type: string
+      scheduled_start_time:
+        type: string
+      vehicle_id:
+        type: integer
+    required:
+    - location_ids
+    - scheduled_start_time
+    - vehicle_id
+    type: object
   controllers.WithdrawRequest:
     properties:
       amount:
@@ -62,25 +82,12 @@ definitions:
       message:
         type: string
     type: object
-  models.DriverSwagger:
-    properties:
-      driving_license:
-        type: string
-      id:
-        type: integer
-      user_id:
-        type: integer
-      vehicles:
-        items:
-          $ref: '#/definitions/models.DriverVehicleSwagger'
-        type: array
-    type: object
   models.DriverVehicleSwagger:
     properties:
       description:
         type: string
       driver:
-        $ref: '#/definitions/models.DriverSwagger'
+        $ref: '#/definitions/models.UserSwagger'
       driver_id:
         type: integer
       id:
@@ -236,8 +243,6 @@ definitions:
         type: integer
       id:
         type: integer
-      passenger:
-        $ref: '#/definitions/models.UserSwagger'
       path:
         $ref: '#/definitions/models.PathSwagger'
       reservations:
@@ -350,7 +355,7 @@ paths:
           description: Invalid email or password
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
-      summary: Login user
+      summary: Login User
       tags:
       - Auth
   /User/logout:
@@ -522,6 +527,34 @@ paths:
       summary: Get driver trip history
       tags:
       - Driver
+  /driver/vehicles:
+    get:
+      description: Retrieves all active vehicles associated with the currently authenticated
+        driver
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of active vehicles
+          schema:
+            items:
+              $ref: '#/definitions/models.DriverVehicleSwagger'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Driver profile not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get active vehicles of the logged-in driver
+      tags:
+      - Driver
   /instant-trips:
     post:
       consumes:
@@ -641,6 +674,25 @@ paths:
       summary: Get Instant Trip Board
       tags:
       - Instant Trips
+  /locations:
+    get:
+      description: Retrieves a list of all available locations
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of locations
+          schema:
+            items:
+              $ref: '#/definitions/models.LocationSwagger'
+            type: array
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get all locations
+      tags:
+      - Location
   /reports:
     post:
       consumes:
@@ -750,6 +802,129 @@ paths:
       summary: Confirm Top-Up
       tags:
       - Wallet
+  /trips/create:
+    post:
+      consumes:
+      - application/json
+      description: Allows a driver to create a new trip with vehicle, path, and timing
+        info
+      parameters:
+      - description: Trip creation details
+        in: body
+        name: trip
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.TripCreationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created trip details
+          schema:
+            $ref: '#/definitions/models.TripSwagger'
+        "400":
+          description: Invalid input
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Create a new trip
+      tags:
+      - Trip
+  /trips/view:
+    get:
+      description: Retrieves all trips with path, driver, vehicle, and reservations
+        info
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of trips
+          schema:
+            items:
+              $ref: '#/definitions/models.TripSwagger'
+            type: array
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get all trips
+      tags:
+      - Trip
+  /trips/view/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve detailed info of a trip by its ID
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip details
+          schema:
+            $ref: '#/definitions/models.TripSwagger'
+        "400":
+          description: Invalid trip ID
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Trip not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get trip by ID
+      tags:
+      - Trip
+  /trips/view/status:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve trips, optionally filtered by status (e.g., available,
+        completed)
+      parameters:
+      - description: Trip status
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of trips
+          schema:
+            items:
+              $ref: '#/definitions/models.TripSwagger'
+            type: array
+        "500":
+          description: Database error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get trips optionally filtered by status
+      tags:
+      - Trip
   /user/profile/edit:
     patch:
       consumes:

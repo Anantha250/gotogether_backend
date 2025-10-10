@@ -16,5 +16,5 @@ type PathSwagger struct {
     Name      string            `json:"name"`
     Locations []LocationSwagger `json:"locations"`
     DriverID  *uint             `json:"driver_id,omitempty"`
-    Driver    UserSwagger       `json:"driver,omitempty"`
+    Driver    *UserSwagger       `json:"driver,omitempty"`
 }

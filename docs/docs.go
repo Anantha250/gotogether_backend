@@ -69,7 +69,7 @@ const docTemplate = `{
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Login user",
+                "summary": "Login User",
                 "parameters": [
                     {
                         "description": "Login Body",
@@ -359,6 +359,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/driver/vehicles": {
+            "get": {
+                "description": "Retrieves all active vehicles associated with the currently authenticated driver",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Get active vehicles of the logged-in driver",
+                "responses": {
+                    "200": {
+                        "description": "List of active vehicles",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.DriverVehicleSwagger"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Driver profile not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/instant-trips": {
             "post": {
                 "description": "Allows a passenger to create an urgent trip request, paying an extra fee. The request is posted on a board for drivers to accept.",
@@ -530,6 +571,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/locations": {
+            "get": {
+                "description": "Retrieves a list of all available locations",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Location"
+                ],
+                "summary": "Get all locations",
+                "responses": {
+                    "200": {
+                        "description": "List of locations",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/reports": {
             "post": {
                 "description": "Allows an authenticated user to submit a report, optionally linking it to a trip.",
@@ -686,6 +756,189 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/create": {
+            "post": {
+                "description": "Allows a driver to create a new trip with vehicle, path, and timing info",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trip"
+                ],
+                "summary": "Create a new trip",
+                "parameters": [
+                    {
+                        "description": "Trip creation details",
+                        "name": "trip",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.TripCreationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created trip details",
+                        "schema": {
+                            "$ref": "#/definitions/models.TripSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/view": {
+            "get": {
+                "description": "Retrieves all trips with path, driver, vehicle, and reservations info",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trip"
+                ],
+                "summary": "Get all trips",
+                "responses": {
+                    "200": {
+                        "description": "List of trips",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TripSwagger"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/view/status": {
+            "get": {
+                "description": "Retrieve trips, optionally filtered by status (e.g., available, completed)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trip"
+                ],
+                "summary": "Get trips optionally filtered by status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Trip status",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of trips",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TripSwagger"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Database error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/view/{id}": {
+            "get": {
+                "description": "Retrieve detailed info of a trip by its ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trip"
+                ],
+                "summary": "Get trip by ID",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip details",
+                        "schema": {
+                            "$ref": "#/definitions/models.TripSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trip ID",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
@@ -895,6 +1148,35 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.TripCreationRequest": {
+            "type": "object",
+            "required": [
+                "location_ids",
+                "scheduled_start_time",
+                "vehicle_id"
+            ],
+            "properties": {
+                "available_seats": {
+                    "type": "integer"
+                },
+                "location_ids": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "path_name": {
+                    "type": "string"
+                },
+                "scheduled_start_time": {
+                    "type": "string"
+                },
+                "vehicle_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "controllers.WithdrawRequest": {
             "type": "object",
             "properties": {
@@ -914,26 +1196,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.DriverSwagger": {
-            "type": "object",
-            "properties": {
-                "driving_license": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "user_id": {
-                    "type": "integer"
-                },
-                "vehicles": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.DriverVehicleSwagger"
-                    }
-                }
-            }
-        },
         "models.DriverVehicleSwagger": {
             "type": "object",
             "properties": {
@@ -941,7 +1203,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "driver": {
-                    "$ref": "#/definitions/models.DriverSwagger"
+                    "$ref": "#/definitions/models.UserSwagger"
                 },
                 "driver_id": {
                     "type": "integer"
@@ -1179,9 +1441,6 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
-                "passenger": {
-                    "$ref": "#/definitions/models.UserSwagger"
-                },
                 "path": {
                     "$ref": "#/definitions/models.PathSwagger"
                 },
@@ -1272,9 +1531,9 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "129.150.62.182:8888",
+	Host:             "localhost:5000",
 	BasePath:         "/",
-	Schemes:          []string{"http"},
+	Schemes:          []string{},
 	Title:            "TestApi Group 23",
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",

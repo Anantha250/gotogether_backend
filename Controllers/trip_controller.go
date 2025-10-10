@@ -65,6 +65,20 @@ type FindAndJoinRequest struct {
 	VehicleType          *string    `json:"vehicle_type,omitempty"`
 }
 
+// CreateTrip godoc
+// @Summary      Create a new trip
+// @Description  Allows a driver to create a new trip with vehicle, path, and timing info
+// @Tags         Trip
+// @Accept       json
+// @Produce      json
+// @Param        trip  body      TripCreationRequest  true  "Trip creation details"
+// @Success      201   {object}  models.TripSwagger          "Created trip details"
+// @Failure      400   {object}  ErrorResponse               "Invalid input"
+// @Failure      401   {object}  ErrorResponse               "Unauthorized"
+// @Failure      403   {object}  ErrorResponse               "Forbidden"
+// @Failure      404   {object}  ErrorResponse               "Not found"
+// @Failure      500   {object}  ErrorResponse               "Internal server error"
+// @Router       /trips/create [post]
 func CreateTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -166,16 +180,13 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 			case "suv":
 				ratePerKm = 15.0
 			}
-			amount := distance * ratePerKm
 
-			const minimumTripPrice = 20.0
-			if amount < minimumTripPrice {
-				amount = minimumTripPrice
-			}
+			amount := distance * ratePerKm + 20
 
 			trip = models.Trip{
 				DriverID:           userID,
 				PathID:             newPath.ID,
+				DriverVehicleID: selectedVehicle.ID,
 				CarType:            selectedVehicle.VehicleType,
 				Capacity:           tripCapacity,
 				Amount:             math.Round(amount*100) / 100,
@@ -208,17 +219,142 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		var resultTrip models.Trip
-		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
-			return db.Preload("Locations")
-		}).Preload("Driver").First(&resultTrip, trip.ID).Error
-		if err != nil {
+		if err := db.Preload("Path.Locations").
+			Preload("Driver").
+			Preload("Path.Driver").
+			Preload("DriverVehicle").
+			Preload("DriverVehicle.Driver").
+			Preload("Reservations").
+			First(&resultTrip, trip.ID).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve the created trip for display"})
 		}
 
-		return c.Status(fiber.StatusCreated).JSON(resultTrip)
+		tripSwagger := MapTripToSwagger(resultTrip)
+		return c.Status(fiber.StatusCreated).JSON(tripSwagger)
 	}
 }
 
+func mapUserToSwagger(u *models.User) *models.UserSwagger {
+    if u == nil || u.ID == 0 {
+        return nil
+    }
+    return &models.UserSwagger{
+        ID:      u.ID,
+        Name:    u.Name,
+        Email:   u.Email,
+        Balance: float64(u.Balance),
+        Role:    string(u.Role),
+    }
+}
+
+func mapLocationsToSwagger(locs []*models.Location) []models.LocationSwagger {
+	if len(locs) == 0 {
+		return nil
+	}
+	res := make([]models.LocationSwagger, len(locs))
+	for i, loc := range locs {
+		if loc == nil {
+			res[i] = models.LocationSwagger{}
+			continue
+		}
+		res[i] = models.LocationSwagger{
+			ID:   loc.ID,
+			Name: loc.Name,
+			Lat:  loc.Lat,
+			Lng:  loc.Lng,
+		}
+	}
+	return res
+}
+
+func mapDriverVehicleToSwagger(dv *models.DriverVehicle) *models.DriverVehicleSwagger {
+	if dv == nil || dv.ID == 0 {
+		return nil
+	}
+	return &models.DriverVehicleSwagger{
+		ID:           dv.ID,
+		VehicleType:  dv.VehicleType,
+		ModelVehicle: dv.ModelVehicle,
+		LicensePlate: dv.LicensePlate,
+		Seats:        dv.Seats,
+		DriverID:     dv.DriverID,
+	}
+}
+
+
+func mapReservationsToSwagger(reservations []models.Reservation) []models.ReservationSwagger {
+	if len(reservations) == 0 {
+		return nil
+	}
+	result := make([]models.ReservationSwagger, len(reservations))
+	for i, r := range reservations {
+		var dropoff *models.LocationSwagger
+		if r.DropoffLocation.ID != 0 {
+			dropoff = &models.LocationSwagger{
+				ID:   r.DropoffLocation.ID,
+				Name: r.DropoffLocation.Name,
+				Lat:  r.DropoffLocation.Lat,
+				Lng:  r.DropoffLocation.Lng,
+			}
+		}
+
+		var passengerVal models.UserSwagger
+		if p := mapUserToSwagger(&r.Passenger); p != nil {
+			passengerVal = *p
+		}
+
+		var dropoffVal models.LocationSwagger
+		if dropoff != nil {
+			dropoffVal = *dropoff
+		}
+
+		result[i] = models.ReservationSwagger{
+			ID:              r.ID,
+			PassengerID:     r.PassengerID,
+			Status:          r.Status,
+			Seats:           r.Seats,
+			Amount:          r.Amount,
+			Passenger:       passengerVal,
+			DropoffLocation: dropoffVal,
+		}
+	}
+	return result
+}
+
+
+func MapTripToSwagger(trip models.Trip) models.TripSwagger {
+	return models.TripSwagger{
+		ID:                 trip.ID,
+		Driver:             mapUserToSwagger(&trip.Driver),
+		Path: &models.PathSwagger{
+			ID:        trip.Path.ID,
+			Name:      trip.Path.Name,
+			Locations: mapLocationsToSwagger(trip.Path.Locations),
+			Driver:    mapUserToSwagger(&trip.Path.Driver),
+		},
+		DriverVehicle:      mapDriverVehicleToSwagger(&trip.DriverVehicle),
+		Amount:             trip.Amount,
+		Status:             trip.Status,
+		CarType:            trip.CarType,
+		Capacity:           trip.Capacity,
+		DistanceKm:         trip.DistanceKm,
+		DurationSec:        trip.DurationSec,
+		ScheduledStartTime: trip.ScheduledStartTime,
+		Reservations:       mapReservationsToSwagger(trip.Reservations),
+	}
+}
+
+
+// GetVehiclesByDriverID godoc
+// @Summary      Get active vehicles of the logged-in driver
+// @Description  Retrieves all active vehicles associated with the currently authenticated driver
+// @Tags         Driver
+// @Produce      json
+// @Success      200  {array}   models.DriverVehicleSwagger  "List of active vehicles"
+// @Failure      401  {object}  ErrorResponse               "Unauthorized"
+// @Failure      404  {object}  ErrorResponse               "Driver profile not found"
+// @Failure      500  {object}  ErrorResponse               "Internal server error"
+// @Router       /driver/vehicles [get]
 func GetVehiclesByDriverID(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -229,57 +365,146 @@ func GetVehiclesByDriverID(db *gorm.DB) fiber.Handler {
 			}
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error while retrieving vehicles"})
 		}
-		return c.JSON(driver.Vehicles)
+
+		var vehiclesSwagger []*models.DriverVehicleSwagger
+		for _, v := range driver.Vehicles {
+			vehiclesSwagger = append(vehiclesSwagger, mapDriverVehicleToSwagger(&v))
+		}
+
+		return c.JSON(vehiclesSwagger)
 	}
 }
 
+
+// GetAllLocations godoc
+// @Summary      Get all locations
+// @Description  Retrieves a list of all available locations
+// @Tags         Location
+// @Produce      json
+// @Success      200  {array}   models.LocationSwagger  "List of locations"
+// @Failure      500  {object}  ErrorResponse          "Internal server error"
+// @Router       /locations [get]
 func GetAllLocations(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
-        var locations []models.Location
+        var locations []*models.Location
         if err := db.Find(&locations).Error; err != nil {
             return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve locations"})
         }
-        return c.JSON(locations)
+        return c.JSON(mapLocationsToSwagger(locations))
     }
 }
 
+
+// GetAllTrips godoc
+// @Summary      Get all trips
+// @Description  Retrieves all trips with path, driver, vehicle, and reservations info
+// @Tags         Trip
+// @Produce      json
+// @Success      200  {array}   models.TripSwagger  "List of trips"
+// @Failure      500  {object}  ErrorResponse      "Internal server error"
+// @Router       /trips/view [get]
 func GetALLTrips(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var trips []models.Trip
-		if err := db.Preload("Path.Locations").Preload("Driver").Preload("Passenger").Find(&trips).Error; err != nil {
+		if err := db.Preload("Path.Locations").
+			Preload("Path.Driver").
+			Preload("Driver").
+			Preload("DriverVehicle").
+			Preload("DriverVehicle.Driver").
+			Preload("Reservations").
+			Find(&trips).Error; err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": "Database error"})
 		}
-		return c.JSON(trips)
+
+		tripsSwagger := make([]models.TripSwagger, len(trips))
+		for i, trip := range trips {
+			tripsSwagger[i] = MapTripToSwagger(trip)
+		}
+
+		return c.JSON(tripsSwagger)
 	}
 }
 
+
+// GetTripByID godoc
+// @Summary      Get trip by ID
+// @Description  Retrieve detailed info of a trip by its ID
+// @Tags         Trip
+// @Accept       json
+// @Produce      json
+// @Param        id   path      int  true  "Trip ID"
+// @Success      200  {object}  models.TripSwagger  "Trip details"
+// @Failure      400  {object}  ErrorResponse      "Invalid trip ID"
+// @Failure      404  {object}  ErrorResponse      "Trip not found"
+// @Failure      500  {object}  ErrorResponse      "Internal server error"
+// @Router       /trips/view/{id} [get]
 func GetTripByID(db *gorm.DB) fiber.Handler {
+    return func(c *fiber.Ctx) error {
+        idStr := c.Params("id")
+        tripID, err := strconv.Atoi(idStr)
+        if err != nil {
+            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
+        }
+
+        var trip models.Trip
+
+        err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
+            return db.Preload("Locations")
+        }).Preload("Driver").Preload("Reservations", func(db *gorm.DB) *gorm.DB {
+            return db.Where("status = ? OR status = ?", "confirmed", "completed").Preload("Passenger")
+        }).Preload("DriverVehicle").Preload("DriverVehicle.Driver").First(&trip, tripID).Error
+
+        if err != nil {
+            if errors.Is(err, gorm.ErrRecordNotFound) {
+                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
+            }
+            return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
+        }
+
+        tripSwagger := MapTripToSwagger(trip)
+        return c.JSON(tripSwagger)
+    }
+}
+
+// GetTripsByStatus godoc
+// @Summary      Get trips optionally filtered by status
+// @Description  Retrieve trips, optionally filtered by status (e.g., available, completed)
+// @Tags         Trip
+// @Accept       json
+// @Produce      json
+// @Param        status   query      string  false  "Trip status"
+// @Success      200  {array}   models.TripSwagger  "List of trips"
+// @Failure      500  {object}  ErrorResponse       "Database error"
+// @Router       /trips/view/status [get]
+func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		idStr := c.Params("id")
-		tripID, err := strconv.Atoi(idStr)
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
+		status := c.Query("status")
+		var trips []models.Trip
+
+		query := db.Preload("Path.Locations").
+			Preload("Driver").
+			Preload("DriverVehicle").
+			Preload("Reservations.Passenger").
+			Preload("Reservations.DropoffLocation")
+
+		if status != "" {
+			query = query.Where("status = ?", status)
 		}
 
-		var trip models.Trip
-
-		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
-			return db.Preload("Locations")
-		}).Preload("Driver").Preload("Reservations", func(db *gorm.DB) *gorm.DB {
-
-			return db.Where("status = ? OR status = ?", "confirmed", "completed").Preload("Passenger")
-		}).First(&trip, tripID).Error
-
-		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
-			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()}) // เพิ่ม error.Error() เพื่อ debug ได้ง่ายขึ้น
+		if err := query.Find(&trips).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
 		}
 
-		return c.JSON(trip)
+		swaggerTrips := make([]models.TripSwagger, len(trips))
+		for i, t := range trips {
+			swaggerTrips[i] = MapTripToSwagger(t) // จะใช้ mapReservationsToSwagger ที่ clean แล้ว
+		}
+
+		return c.JSON(swaggerTrips)
 	}
 }
+
+
 
 func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {

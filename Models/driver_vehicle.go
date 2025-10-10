@@ -25,5 +25,5 @@ type DriverVehicleSwagger struct {
 	Description  string `json:"description"`
 	IsActive     bool   `json:"is_active" gorm:"default:true"`
 
-	Driver DriverSwagger `json:"driver"`
+	Driver *UserSwagger `json:"driver,omitempty"`
 }
