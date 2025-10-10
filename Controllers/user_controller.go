@@ -105,9 +105,8 @@ func Login(c *fiber.Ctx, db *gorm.DB) error {
 	c.Cookie(&fiber.Cookie{
 		Name:     "AuthToken",
 		Value:    tokenString,
-		HTTPOnly: true,
+		HTTPOnly: false,
 		Secure:   false,
-		SameSite: "Lax",
 		Expires:  time.Now().Add(24 * time.Hour),
 	})
 
