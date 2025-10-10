@@ -11,7 +11,7 @@ type Reservation struct {
 	TripID       uint    `json:"trip_id"`
 	PassengerID  uint    `json:"passenger_id"`
 	Seats        int     `json:"seats"`
-	Status       string  `json:"status"`
+	Status       string  `json:"status"` //in_progress , completed, confirmed, pending_driver_confirmation, cancelled, cancelled_with_penalty, rejected
 	EscrowStatus string  `json:"escrow_status"` // "pending", "released_to_driver", "refunded"
 	Amount       float64 `json:"amount"`
 	Trip         Trip    `gorm:"foreignKey:TripID"`

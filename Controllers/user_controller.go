@@ -385,6 +385,16 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
 		}
 
+		if err := db.
+			Preload("Trip.Path").
+			Preload("Trip.Driver").
+			Preload("Trip.DriverVehicles").
+			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}). // <-- เพิ่ม filter
+			Order("created_at desc").
+			Find(&reservations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
+		}
+
 		var response []dto.PassengerTripResponse
 
 		for _, res := range reservations {
