@@ -46,7 +46,7 @@ type ApplyDriverResponse struct {
 // @Failure      404 {object} map[string]string "User not found"
 // @Failure      409 {object} map[string]string "User is already a driver"
 // @Failure      500 {object} map[string]string "Internal server error"
-// @Router       /driver/apply [post]
+// @Router       /apply-driver [post]
 func ApplyDriver(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         userID := c.Locals("user_id").(uint)
