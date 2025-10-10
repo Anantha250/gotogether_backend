@@ -914,54 +914,20 @@ func Haversine(lat1, lon1, lat2, lon2 float64) float64 {
 	return R * c
 }
 
-func UpdatePassengerLocation(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		passengerID := c.Locals("user_id").(uint)
-		reservationID, err := c.ParamsInt("id")
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid reservation ID"})
-		}
-
-		var req LocationConfirmationRequest
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
-		}
-
-		var reservation models.Reservation
-		if err := db.Preload("Trip.Path.Locations").First(&reservation, reservationID).Error; err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Reservation not found"})
-		}
-
-		if reservation.PassengerID != passengerID {
-			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Unauthorized"})
-		}
-
-		// Pickup point = Location แรก
-		if len(reservation.Trip.Path.Locations) == 0 {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Trip has no defined locations"})
-		}
-		pickup := reservation.Trip.Path.Locations[0]
-
-		distance := Haversine(req.CurrentLat, req.CurrentLng, pickup.Lat, pickup.Lng)
-
-		// ถ้าอยู่ในรัศมี <= 100m และยังไม่มี BoardingTime → set
-		if distance <= 0.1 && reservation.BoardingTime == nil {
-			now := time.Now()
-			reservation.BoardingTime = &now
-			if err := db.Save(&reservation).Error; err != nil {
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to update boarding time"})
-			}
-			return c.JSON(fiber.Map{"message": "Passenger boarded successfully", "boarding_time": now})
-		}
-
-		return c.JSON(fiber.Map{
-			"message":               "Location updated",
-			"distance_to_pickup_km": distance,
-			"boarding_time":         reservation.BoardingTime,
-		})
-	}
-}
-
+// @Summary      Submit a review for a driver
+// @Description  Allows a passenger to rate and comment on a driver after a trip
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "Trip ID"
+// @Param        body body ReviewRequest true "Review Body"
+// @Success      200 {object} dto.ReviewResponse "Review submitted successfully"
+// @Failure      400 {object} ErrorResponse "Invalid request"
+// @Failure      401 {object} ErrorResponse "Unauthorized"
+// @Failure      404 {object} ErrorResponse "Trip not found"
+// @Failure      500 {object} ErrorResponse "Could not submit review"
+// @Router       /trips/{id}/rating [post]
+// @Security     BearerAuth
 func ReviewDriver(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -1005,6 +971,51 @@ func ReviewDriver(db *gorm.DB) fiber.Handler {
 		return c.JSON(fiber.Map{
 			"message": "Review submitted successfully",
 			"review":  response,
+		})
+	}
+}
+
+// @Summary      Confirm passenger boarding time
+// @Description  When passenger confirms boarding, save the current time to Reservation.BoardingTime
+// @Tags         Trips
+// @Produce      json
+// @Param        id path int true "Reservation ID"
+// @Success      200 {object} map[string]interface{} "Boarding time recorded successfully"
+// @Failure      400 {object} ErrorResponse "Invalid request"
+// @Failure      401 {object} ErrorResponse "Unauthorized"
+// @Failure      404 {object} ErrorResponse "Reservation not found"
+// @Failure      500 {object} ErrorResponse "Failed to update boarding time"
+// @Router       /reservation/{id}/boarding [post]
+// @Security     BearerAuth
+func Boarding(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		// รับ reservation_id จาก path parameter
+		reservationID := c.Params("id")
+		if reservationID == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Reservation ID is required"})
+		}
+
+		var reservation models.Reservation
+		if err := db.Where("id = ? AND passenger_id = ?", reservationID, userID).First(&reservation).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Reservation not found"})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
+		}
+
+		now := time.Now()
+		reservation.BoardingTime = &now
+
+		if err := db.Save(&reservation).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to update boarding time"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message":       "Boarding time recorded successfully",
+			"reservationID": reservation.ID,
+			"boarding_time": reservation.BoardingTime,
 		})
 	}
 }

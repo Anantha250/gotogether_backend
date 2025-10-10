@@ -94,7 +94,6 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Post("/:id/rating", Controller.ReviewDriver(db))
 	}
 
-
 	packageGroup := app.Group("/daily-packages", Middleware.JWT_Handler())
 
 	// Driver
@@ -114,18 +113,18 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	instantTripGroup.Post("/", Controller.CreateInstantTrip(db))
 	instantTripGroup.Get("/board", Controller.GetInstantTripBoard(db))
 	instantTripGroup.Post("/:id/accept", Controller.AcceptInstantTrip(db))
-		
+
 	app.Patch("/user/profile/edit", Middleware.JWT_Handler(), Controller.UpdateProfile(db))
 
 	app.Post("/user/profile/edit-picture", Middleware.JWT_Handler(), Controller.UploadProfilePictureCloudinary(db, cld))
-
-	app.Post("/reservation/:id/location", Middleware.JWT_Handler(), Controller.UpdatePassengerLocation(db))
 
 	app.Get("/user/history", Middleware.JWT_Handler(), Controller.GetPassengerTripHistory(db))
 
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
 	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
+
+	app.Post("/reservation/:id/boarding", Middleware.JWT_Handler(), Controller.Boarding(db))
 
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
