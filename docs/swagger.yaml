@@ -806,11 +806,6 @@ paths:
       description: Allows drivers to see available instant trip requests. Can be filtered
         by vehicle_type.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Filter by vehicle type (motorcycle, car, suv)
         in: query
         name: vehicle_type
@@ -824,8 +819,8 @@ paths:
             items:
               $ref: '#/definitions/models.InstantTripRequestSwagger'
             type: array
-        "401":
-          description: Unauthorized
+        "500":
+          description: Internal server error
           schema:
             additionalProperties: true
             type: object
