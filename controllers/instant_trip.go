@@ -32,6 +32,7 @@ type CreateInstantTripRequest struct {
 func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
+
 		var req CreateInstantTripRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
@@ -41,7 +42,8 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		var pickup, dropoff models.Location
-		if db.First(&pickup, req.PickupLocationID).Error != nil || db.First(&dropoff, req.DropoffLocationID).Error != nil {
+		if db.First(&pickup, req.PickupLocationID).Error != nil ||
+			db.First(&dropoff, req.DropoffLocationID).Error != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Location not found"})
 		}
 
@@ -53,20 +55,21 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 			ratePerKm = 10.0
 		case "suv":
 			ratePerKm = 15.0
+		default:
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid vehicle type"})
 		}
 
 		distance := Haversine(pickup.Lat, pickup.Lng, dropoff.Lat, dropoff.Lng)
 		basePrice := distance * ratePerKm
 
-		var instantFee float64
-
 		const minimumTripPrice = 20.0
 		basePrice = minimumTripPrice + basePrice
 
-		instantFee = basePrice * 0.5
+		instantFee := basePrice * 0.5
 		totalPrice := basePrice + instantFee
 
 		var newRequest models.InstantTripRequest
+
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var passenger models.User
 			if err := tx.First(&passenger, passengerID).Error; err != nil {
@@ -75,6 +78,7 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 			if float64(passenger.Balance) < totalPrice {
 				return errors.New("insufficient balance")
 			}
+
 			passenger.Balance -= int64(totalPrice)
 			if err := tx.Save(&passenger).Error; err != nil {
 				return err
@@ -95,9 +99,24 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 		if err != nil {
 			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 		}
-		return c.Status(fiber.StatusCreated).JSON(newRequest)
+
+		response := models.InstantTripRequestSwagger{
+			ID:                newRequest.ID,
+			PassengerID:       newRequest.PassengerID,
+			PickupLocationID:  newRequest.PickupLocationID,
+			DropoffLocationID: newRequest.DropoffLocationID,
+			VehicleType:       newRequest.VehicleType,
+			Price:             newRequest.Price,
+			Status:            newRequest.Status,
+			ExpiryTime:        newRequest.ExpiryTime,
+			AcceptedDriverID:  newRequest.AcceptedDriverID,
+			ResultingTripID:   newRequest.ResultingTripID,
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(response)
 	}
 }
+
 
 // @Summary      Get Instant Trip Board
 // @Description  Allows drivers to see available instant trip requests. Can be filtered by vehicle_type.
