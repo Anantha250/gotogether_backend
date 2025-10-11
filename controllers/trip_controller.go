@@ -98,6 +98,12 @@ type TripStatusResponse struct {
 	Trip    TripStatusDetail `json:"trip"`
 }
 
+type CancelTripResponse struct {
+	Message            string `json:"message" example:"The trip has been successfully cancelled. All passengers have been notified and refunded."`
+	RefundedPassengers int    `json:"refunded_passengers" example:"3"`
+	PenaltyApplied     bool   `json:"penalty_applied" example:"true"`
+}
+
 // CreateTrip godoc
 // @Summary      Create a new trip
 // @Description  Allows a driver to create a new trip with vehicle, path, and timing info
@@ -1166,6 +1172,17 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 }
 
 
+// @Summary      Cancel Trip
+// @Description  Allows a driver to cancel their trip. Refunds all passengers and triggers emergency requests for confirmed bookings.
+// @Tags         Trips
+// @Produce      json
+// @Param        id path int true "Trip ID"
+// @Success      200 {object} CancelTripResponse "Trip cancelled successfully"
+// @Failure      400 {object} map[string]interface{} "Invalid trip ID"
+// @Failure      401 {object} map[string]interface{} "Unauthorized action"
+// @Failure      404 {object} map[string]interface{} "Trip not found"
+// @Failure      409 {object} map[string]interface{} "Trip cannot be cancelled in its current state"
+// @Router       /trips/cancel/{id} [post]
 func CancelTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
@@ -1173,6 +1190,9 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 		if err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
 		}
+
+		var penaltyApplied bool
+		var refundedPassengers int
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var trip models.Trip
@@ -1188,21 +1208,27 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 			if trip.DriverID != driverUserID {
 				return errors.New("unauthorized: you can only cancel your own trip")
 			}
-
 			if trip.Status != "available" && trip.Status != "booked" {
 				return errors.New("this trip cannot be cancelled in its current state")
 			}
 
 			const cancellationWindow = 30 * time.Minute
 			const driverPenalty = 50.00
+			now := time.Now().In(time.FixedZone("Asia/Bangkok", 7*3600))
 			cancellationDeadline := trip.ScheduledStartTime.Add(-cancellationWindow)
 
-			if time.Now().After(cancellationDeadline) {
+			if now.After(cancellationDeadline) {
 				trip.Driver.Balance -= driverPenalty
-				if err := tx.Save(&trip.Driver).Error; err != nil {
-					return err
-				}
+				tx.Save(&trip.Driver)
+				penaltyApplied = true
 			}
+
+			redisAddr := os.Getenv("REDIS_ADDR")
+			if redisAddr == "" {
+				redisAddr = "localhost:6379"
+			}
+			client := asynq.NewClient(asynq.RedisClientOpt{Addr: redisAddr})
+			defer client.Close()
 
 			for _, res := range trip.Reservations {
 				if res.Status == "confirmed" {
@@ -1218,50 +1244,21 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 						Status:         "searching_active",
 						ExpiryTime:     time.Now().Add(15 * time.Minute),
 					}
-					if err := tx.Create(&emergencyReq).Error; err != nil {
-						fmt.Printf("ERROR: Failed to create emergency request for passenger %d: %v\n", res.PassengerID, err)
-					}
-
-					redisAddr := os.Getenv("REDIS_ADDR")
-					if redisAddr == "" {
-						redisAddr = "localhost:6379"
-					}
-					client := asynq.NewClient(asynq.RedisClientOpt{Addr: redisAddr})
-					defer client.Close()
-
-					payload, err := json.Marshal(map[string]interface{}{"request_id": emergencyReq.ID})
-					if err != nil {
-						fmt.Printf("ERROR: Failed to create emergency task payload: %v\n", err)
-					} else {
-						task := asynq.NewTask("emergency:process", payload)
-						if _, err := client.Enqueue(task); err != nil {
-							fmt.Printf("ERROR: Failed to enqueue emergency task: %v\n", err)
-						} else {
-							fmt.Printf("Successfully enqueued task for emergency request ID: %d\n", emergencyReq.ID)
-						}
-					}
+					tx.Create(&emergencyReq)
+					payload, _ := json.Marshal(map[string]interface{}{"request_id": emergencyReq.ID})
+					client.Enqueue(asynq.NewTask("emergency:process", payload))
 				}
-			}
 
-			for _, res := range trip.Reservations {
 				res.Passenger.Balance += int64(res.Amount)
 				res.Status = "cancelled_by_driver"
 				res.EscrowStatus = "refunded"
-
-				if err := tx.Save(&res.Passenger).Error; err != nil {
-					return err
-				}
-				if err := tx.Save(&res).Error; err != nil {
-					return err
-				}
+				tx.Save(&res.Passenger)
+				tx.Save(&res)
 			}
 
+			refundedPassengers = len(trip.Reservations)
 			trip.Status = "cancelled"
-			if err := tx.Save(&trip).Error; err != nil {
-				return err
-			}
-
-			return nil
+			return tx.Save(&trip).Error
 		})
 
 		if err != nil {
@@ -1277,11 +1274,15 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 			}
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"message": "The trip has been successfully cancelled. All passengers have been notified and refunded.",
-		})
+		resp := CancelTripResponse{
+			Message:            "Trip cancelled successfully. All passengers have been notified and refunded.",
+			RefundedPassengers: refundedPassengers,
+			PenaltyApplied:     penaltyApplied,
+		}
+		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
+
 
 
 func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {

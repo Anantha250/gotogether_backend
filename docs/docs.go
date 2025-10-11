@@ -998,6 +998,63 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/cancel/{id}": {
+            "post": {
+                "description": "Allows a driver to cancel their trip. Refunds all passengers and triggers emergency requests for confirmed bookings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Cancel Trip",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip cancelled successfully",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.CancelTripResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trip ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Trip cannot be cancelled in its current state",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/trips/cancel_reservation/{id}": {
             "post": {
                 "description": "Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.",
@@ -1814,6 +1871,23 @@ const docTemplate = `{
                 },
                 "role": {
                     "type": "string"
+                }
+            }
+        },
+        "controllers.CancelTripResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "The trip has been successfully cancelled. All passengers have been notified and refunded."
+                },
+                "penalty_applied": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "refunded_passengers": {
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },

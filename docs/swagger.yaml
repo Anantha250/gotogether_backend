@@ -33,6 +33,19 @@ definitions:
       role:
         type: string
     type: object
+  controllers.CancelTripResponse:
+    properties:
+      message:
+        example: The trip has been successfully cancelled. All passengers have been
+          notified and refunded.
+        type: string
+      penalty_applied:
+        example: true
+        type: boolean
+      refunded_passengers:
+        example: 3
+        type: integer
+    type: object
   controllers.ConfirmTopUpRequest:
     properties:
       transaction_id:
@@ -1199,6 +1212,46 @@ paths:
       tags:
       - Trips
       - Reservations
+  /trips/cancel/{id}:
+    post:
+      description: Allows a driver to cancel their trip. Refunds all passengers and
+        triggers emergency requests for confirmed bookings.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip cancelled successfully
+          schema:
+            $ref: '#/definitions/controllers.CancelTripResponse'
+        "400":
+          description: Invalid trip ID
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized action
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Trip not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Trip cannot be cancelled in its current state
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Cancel Trip
+      tags:
+      - Trips
   /trips/cancel_reservation/{id}:
     post:
       description: Allows a passenger to cancel their reservation before trip starts.
