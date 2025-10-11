@@ -39,7 +39,7 @@ type ReservationSwagger struct {
     EscrowStatus       string          `json:"escrow_status"`
     Amount             float64         `json:"amount"`
 
-    Passenger          UserSwagger     `json:"passenger"`
+    Passenger         *UserSwagger      `json:"passenger,omitempty"`
 
     PickupLocationID   uint            `json:"pickup_location_id"`
     PickupLocation     LocationSwagger `json:"pickup_location"`

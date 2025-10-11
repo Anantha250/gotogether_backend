@@ -311,9 +311,9 @@ func mapReservationsToSwagger(reservations []models.Reservation) []models.Reserv
 			}
 		}
 
-		var passengerVal models.UserSwagger
+		var passengerVal *models.UserSwagger
 		if p := mapUserToSwagger(&r.Passenger); p != nil {
-			passengerVal = *p
+			passengerVal = p
 		}
 
 		var dropoffVal models.LocationSwagger
