@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	// "strconv"
@@ -45,10 +46,15 @@ type TripCreationRequest struct {
 }
 
 type DriverConfirmationRequest struct {
-	Action string `json:"action" validate:"required,oneof=confirm reject"`
-	Reason string `json:"reason,omitempty"`
+	Action string `json:"action" example:"confirm" enums:"confirm,reject" validate:"required,oneof=confirm reject"`
 }
 
+type ConfirmationResponse struct {
+	Message       string `json:"message" example:"Reservation confirmed successfully."`
+	ReservationID int    `json:"reservation_id" example:"12"`
+	Status        string `json:"status" example:"confirmed"`
+	Action        string `json:"action" example:"confirm"`
+}
 type LocationConfirmationRequest struct {
 	CurrentLat float64 `json:"current_lat" validate:"required,min=-90,max=90"`
 	CurrentLng float64 `json:"current_lng" validate:"required,min=-180,max=180"`
@@ -588,7 +594,7 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 
 // @Summary      Find and Join a Trip
 // @Description  Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.
-// @Tags         Trips
+// @Tags         Trips, Reservations
 // @Accept       json
 // @Produce      json
 // @Param        request body models.FindAndJoinTrip true "Trip Search and Join Request"
@@ -756,12 +762,25 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 
 
 
+// @Summary      Confirm or Reject a Reservation
+// @Description  Allows the driver to confirm or reject a pending reservation. Only the assigned driver can perform this action.
+// @Tags         Reservations
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "Reservation ID"
+// @Param        request body DriverConfirmationRequest true "Driver Confirmation Request"
+// @Success      200 {object} models.ConfirmationResponse "Reservation confirmation result"
+// @Failure      400 {object} map[string]string "Invalid input or bad request"
+// @Failure      404 {object} map[string]string "Reservation not found"
+// @Failure      409 {object} map[string]string "Conflict or unauthorized action"
+// @Failure      500 {object} map[string]string "Internal server error"
+// @Router       /reservations/{id}/confirm [post]
 func ConfirmReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
 
 		reservationID, err := c.ParamsInt("id")
-		if err != nil {
+		if err != nil || reservationID <= 0 {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid reservation ID"})
 		}
 
@@ -792,29 +811,21 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 				return errors.New("failed to find associated trip")
 			}
 
-			var passengerToUpdate models.User
-			if req.Action == "reject" {
-				if err := tx.First(&passengerToUpdate, reservation.PassengerID).Error; err != nil {
-					return errors.New("passenger not found for refund")
-				}
-			}
-
 			switch req.Action {
 			case "confirm":
-
 				reservation.Status = "confirmed"
-
-				if err := tx.Save(&reservation).Error; err != nil {
-					return errors.New("failed to update reservation status")
-				}
 
 			case "reject":
 				reservation.Status = "rejected"
 				reservation.EscrowStatus = "refunded"
 
-				passengerToUpdate.Balance += int64(reservation.Amount)
-				if err := tx.Save(&passengerToUpdate).Error; err != nil {
-					return errors.New("failed to refund passenger after rejection")
+				var passenger models.User
+				if err := tx.First(&passenger, reservation.PassengerID).Error; err != nil {
+					return errors.New("passenger not found for refund")
+				}
+				passenger.Balance += int64(reservation.Amount)
+				if err := tx.Save(&passenger).Error; err != nil {
+					return errors.New("failed to refund passenger")
 				}
 
 				tripToUpdate.Capacity += 1
@@ -838,20 +849,29 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 		})
 
 		if err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
+			switch {
+			case errors.Is(err, gorm.ErrRecordNotFound):
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "unauthorized: only the trip driver can confirm/reject this reservation" ||
-				err.Error() == "this reservation is not in a pending confirmation state" ||
-				err.Error() == "invalid action specified" {
+			case strings.Contains(err.Error(), "unauthorized"):
 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			case strings.Contains(err.Error(), "pending confirmation state"):
+				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			default:
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": fmt.Sprintf("Reservation %s successfully.", req.Action)})
+		resp := ConfirmationResponse{
+			Message: fmt.Sprintf("Reservation %s successfully.", req.Action),
+			ReservationID: reservationID,
+			Status: reservation.Status,
+			Action: req.Action,
+		}
+
+		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
+
 
 func StartTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {

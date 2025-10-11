@@ -62,6 +62,17 @@ definitions:
     - pickup_location_id
     - vehicle_type
     type: object
+  controllers.DriverConfirmationRequest:
+    properties:
+      action:
+        enum:
+        - confirm
+        - reject
+        example: confirm
+        type: string
+    required:
+    - action
+    type: object
   controllers.DriverRequest:
     properties:
       description:
@@ -201,6 +212,21 @@ definitions:
         type: string
       score:
         type: integer
+    type: object
+  models.ConfirmationResponse:
+    properties:
+      action:
+        example: confirm
+        type: string
+      message:
+        example: Reservation confirmed successfully.
+        type: string
+      reservation_id:
+        example: 12
+        type: integer
+      status:
+        example: confirmed
+        type: string
     type: object
   models.DriverSwagger:
     properties:
@@ -998,6 +1024,58 @@ paths:
       summary: Confirm passenger boarding time
       tags:
       - Trips
+  /reservations/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Allows the driver to confirm or reject a pending reservation. Only
+        the assigned driver can perform this action.
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Driver Confirmation Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DriverConfirmationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Reservation confirmation result
+          schema:
+            $ref: '#/definitions/models.ConfirmationResponse'
+        "400":
+          description: Invalid input or bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict or unauthorized action
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Confirm or Reject a Reservation
+      tags:
+      - Reservations
   /topup:
     post:
       consumes:
@@ -1143,6 +1221,7 @@ paths:
       summary: Find and Join a Trip
       tags:
       - Trips
+      - Reservations
   /trips/create:
     post:
       consumes:
