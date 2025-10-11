@@ -510,6 +510,61 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 }
 
 
+func EstimateTripPrice(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var req struct {
+			PickupLocationID  uint   `json:"pickup_location_id" validate:"required"`
+			DropoffLocationID uint   `json:"dropoff_location_id" validate:"required"`
+			SeatsRequired     int    `json:"seats_required"`
+			VehicleType       string `json:"vehicle_type" validate:"required,oneof=motorcycle car suv"`
+		}
+
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
+		}
+
+		if req.SeatsRequired == 0 {
+			req.SeatsRequired = 1
+		}
+
+		if err := validate.Struct(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
+
+		var pickupLoc, dropoffLoc models.Location
+		if err := db.First(&pickupLoc, req.PickupLocationID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "pickup location not found"})
+		}
+		if err := db.First(&dropoffLoc, req.DropoffLocationID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "dropoff location not found"})
+		}
+
+		distance := Haversine(pickupLoc.Lat, pickupLoc.Lng, dropoffLoc.Lat, dropoffLoc.Lng)
+
+		ratePerKm := 10.0
+		switch req.VehicleType {
+		case "motorcycle":
+			ratePerKm = 5.0
+		case "car":
+			ratePerKm = 10.0
+		case "suv":
+			ratePerKm = 15.0
+		}
+
+		baseFare := 20.0
+		totalAmount := (distance * ratePerKm * float64(req.SeatsRequired)) + baseFare
+
+		return c.JSON(fiber.Map{
+			"distance_km":     fmt.Sprintf("%.2f", distance),
+			"vehicle_type":    req.VehicleType,
+			"rate_per_km":     ratePerKm,
+			"base_fare":       baseFare,
+			"seats":           req.SeatsRequired,
+			"estimated_price": fmt.Sprintf("%.2f", totalAmount),
+			"message":         "Estimated price for your selected trip.",
+		})
+	}
+}
 
 
 func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
