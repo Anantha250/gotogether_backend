@@ -154,7 +154,7 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 // @Failure      404   {object}  ErrorResponse "Driver profile not found"
 // @Failure      409   {object}  ErrorResponse "License plate already exists"
 // @Failure      500   {object}  ErrorResponse "Internal server error"
-// @Router       /driver/AddVehicle [post]
+// @Router       /driver/addVehicle [post]
 func AddVehicle(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         userID := c.Locals("user_id").(uint)

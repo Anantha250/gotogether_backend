@@ -54,15 +54,26 @@ type LocationConfirmationRequest struct {
 	CurrentLng float64 `json:"current_lng" validate:"required,min=-180,max=180"`
 }
 
-type FindAndJoinRequest struct {
-	OriginLat float64 `json:"origin_lat" validate:"required"`
-	OriginLng float64 `json:"origin_lng" validate:"required"`
-	DestLat   float64 `json:"dest_lat" validate:"required"`
-	DestLng   float64 `json:"dest_lng" validate:"required"`
+type FindAndJoinTripResponse struct {
+	Message     string                    `json:"message" example:"Successfully found a trip! Waiting for driver confirmation."`
+	Reservation models.ReservationSwagger `json:"reservation"`
+}
 
-	DesiredDepartureTime *time.Time `json:"desired_departure_time"`
-	SeatsRequired        int        `json:"seats_required" validate:"gte=1"`
-	VehicleType          *string    `json:"vehicle_type"`
+type EstimateTripPriceRequest struct {
+	PickupLocationID  uint   `json:"pickup_location_id" example:"1"`
+	DropoffLocationID uint   `json:"dropoff_location_id" example:"2"`
+	SeatsRequired     int    `json:"seats_required" example:"1"`
+	VehicleType       string `json:"vehicle_type" example:"car"`
+}
+
+type EstimateTripPriceSwagger struct {
+	DistanceKm     string  `json:"distance_km" example:"4.32"`
+	VehicleType    string  `json:"vehicle_type" example:"car"`
+	RatePerKm      float64 `json:"rate_per_km" example:"10"`
+	BaseFare       float64 `json:"base_fare" example:"20"`
+	Seats          int     `json:"seats" example:"1"`
+	EstimatedPrice string  `json:"estimated_price" example:"63.20"`
+	Message        string  `json:"message" example:"Estimated price for your selected trip."`
 }
 
 // CreateTrip godoc
@@ -233,6 +244,8 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusCreated).JSON(tripSwagger)
 	}
 }
+
+// Helper functions to map models to Swagger structs
 
 func mapUserToSwagger(u *models.User) *models.UserSwagger {
     if u == nil || u.ID == 0 {
@@ -509,15 +522,29 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
+// @Summary      Estimate Trip Price
+// @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
+// @Success      200 {object} EstimateTripPriceResponse "Estimated trip price details"
+// @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
+// @Failure      404 {object} map[string]interface{} "Location not found"
+// @Router       /trips/estimate [post]
+// @Summary      Estimate Trip Price
+// @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and number of seats.
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
+// @Success      200 {object} EstimateTripPriceResponse "Estimated trip price details"
+// @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
+// @Failure      404 {object} map[string]interface{} "Location not found"
+// @Router       /trips/estimate [post]
 func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		var req struct {
-			PickupLocationID  uint   `json:"pickup_location_id" validate:"required"`
-			DropoffLocationID uint   `json:"dropoff_location_id" validate:"required"`
-			SeatsRequired     int    `json:"seats_required"`
-			VehicleType       string `json:"vehicle_type" validate:"required,oneof=motorcycle car suv"`
-		}
+		var req EstimateTripPriceRequest
 
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
@@ -554,31 +581,37 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 		baseFare := 20.0
 		totalAmount := (distance * ratePerKm * float64(req.SeatsRequired)) + baseFare
 
-		return c.JSON(fiber.Map{
-			"distance_km":     fmt.Sprintf("%.2f", distance),
-			"vehicle_type":    req.VehicleType,
-			"rate_per_km":     ratePerKm,
-			"base_fare":       baseFare,
-			"seats":           req.SeatsRequired,
-			"estimated_price": fmt.Sprintf("%.2f", totalAmount),
-			"message":         "Estimated price for your selected trip.",
-		})
+		resp := EstimateTripPriceSwagger{
+			DistanceKm:     fmt.Sprintf("%.2f", distance),
+			VehicleType:    req.VehicleType,
+			RatePerKm:      ratePerKm,
+			BaseFare:       baseFare,
+			Seats:          req.SeatsRequired,
+			EstimatedPrice: fmt.Sprintf("%.2f", totalAmount),
+			Message:        "Estimated price for your selected trip.",
+		}
+
+		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
 
 
+// @Summary      Find and Join a Trip
+// @Description  Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        request body FindAndJoinTripRequest true "Trip Search and Join Request"
+// @Success      200 {object} FindAndJoinTripResponse "Trip matched and reservation created"
+// @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
+// @Failure      404 {object} map[string]interface{} "No suitable trips found"
+// @Failure      409 {object} map[string]interface{} "Trip not available or insufficient balance"
+// @Router       /trips/book [post]
 func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
 
-		var req struct {
-			PickupLocationID  uint       `json:"pickup_location_id" validate:"required"`
-			DropoffLocationID uint       `json:"dropoff_location_id" validate:"required"`
-			SeatsRequired     int        `json:"seats_required"`
-			VehicleType       *string    `json:"vehicle_type"`
-			DesiredDeparture  *time.Time `json:"desired_departure_time"`
-		}
-
+		var req models.FindAndJoinTrip
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input format"})
 		}
@@ -604,8 +637,8 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			Where("status = ?", "available").
 			Where("capacity >= ?", req.SeatsRequired)
 
-		if req.VehicleType != nil && *req.VehicleType != "" {
-			query = query.Where("car_type = ?", *req.VehicleType)
+		if req.VehicleType != "" {
+			query = query.Where("car_type = ?", req.VehicleType)
 		}
 
 		if req.DesiredDeparture != nil {
@@ -622,9 +655,8 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		var foundTrip models.Trip
-		var pickupIndex, dropoffIndex int = -1, -1
-
 		for _, trip := range availableTrips {
+			var pickupIndex, dropoffIndex int = -1, -1
 			for i, loc := range trip.Path.Locations {
 				if loc.ID == req.PickupLocationID {
 					pickupIndex = i
@@ -689,23 +721,29 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			if tripToBook.Capacity <= 0 {
 				tripToBook.Status = "booked"
 			}
-			if err := tx.Save(&tripToBook).Error; err != nil {
-				return errors.New("failed to update trip status")
-			}
-
-			return nil
+			return tx.Save(&tripToBook).Error
 		})
 
 		if err != nil {
 			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"message":     "Successfully found a trip! Waiting for driver confirmation.",
-			"reservation": createdReservation,
-		})
+		resp := FindAndJoinTripResponse{
+			Message:     "Successfully found a trip! Waiting for driver confirmation.",
+			Reservation: models.ReservationSwagger{
+				ID:              createdReservation.ID,
+				PassengerID:     createdReservation.PassengerID,
+				Status:          createdReservation.Status,
+				Seats:           createdReservation.Seats,
+				Amount:          createdReservation.Amount,
+				DropoffLocation: models.LocationSwagger{ID: dropoffLoc.ID, Name: dropoffLoc.Name, Lat: dropoffLoc.Lat, Lng: dropoffLoc.Lng},
+			},
+		}
+
+		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
+
 
 
 func ConfirmReservation(db *gorm.DB) fiber.Handler {

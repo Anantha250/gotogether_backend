@@ -49,3 +49,11 @@ type TripSwagger struct {
 	ScheduledStartTime time.Time                `json:"scheduled_start_time"`
 	Reservations       []ReservationSwagger     `json:"reservations,omitempty"`
 }
+
+type FindAndJoinTrip struct {
+	PickupLocationID  uint       `json:"pickup_location_id" example:"1"`
+	DropoffLocationID uint       `json:"dropoff_location_id" example:"2"`
+	SeatsRequired     int        `json:"seats_required" example:"1"`
+	VehicleType       string     `json:"vehicle_type" example:"car"`
+	DesiredDeparture  *time.Time `json:"desired_departure_time" example:"2025-10-11T18:45:00Z"`
+}

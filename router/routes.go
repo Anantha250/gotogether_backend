@@ -124,7 +124,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
-	app.Post("/driver/AddVehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
+	app.Post("/driver/addVehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
 
 	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
 
