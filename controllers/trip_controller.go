@@ -718,15 +718,35 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 		}
 
+		var fullReservation models.Reservation
+		if err := db.Preload("PickupLocation").
+			Preload("DropoffLocation").
+			First(&fullReservation, createdReservation.ID).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to load reservation details"})
+		}
+
 		resp := FindAndJoinTripResponse{
-			Message:     "Successfully found a trip! Waiting for driver confirmation.",
+			Message: "Successfully found a trip! Waiting for driver confirmation.",
 			Reservation: models.ReservationSwagger{
-				ID:              createdReservation.ID,
-				PassengerID:     createdReservation.PassengerID,
-				Status:          createdReservation.Status,
-				Seats:           createdReservation.Seats,
-				Amount:          createdReservation.Amount,
-				DropoffLocation: models.LocationSwagger{ID: dropoffLoc.ID, Name: dropoffLoc.Name, Lat: dropoffLoc.Lat, Lng: dropoffLoc.Lng},
+				ID:              fullReservation.ID,
+				TripID:          fullReservation.TripID,
+				PassengerID:     fullReservation.PassengerID,
+				Status:          fullReservation.Status,
+				Seats:           fullReservation.Seats,
+				Amount:          fullReservation.Amount,
+				EscrowStatus:    fullReservation.EscrowStatus,
+				PickupLocation: models.LocationSwagger{
+					ID:   fullReservation.PickupLocation.ID,
+					Name: fullReservation.PickupLocation.Name,
+					Lat:  fullReservation.PickupLocation.Lat,
+					Lng:  fullReservation.PickupLocation.Lng,
+				},
+				DropoffLocation: models.LocationSwagger{
+					ID:   fullReservation.DropoffLocation.ID,
+					Name: fullReservation.DropoffLocation.Name,
+					Lat:  fullReservation.DropoffLocation.Lat,
+					Lng:  fullReservation.DropoffLocation.Lng,
+				},
 			},
 		}
 
