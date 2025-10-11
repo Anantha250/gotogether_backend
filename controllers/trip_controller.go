@@ -1071,6 +1071,17 @@ func GetMyPaths(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// @Summary      Cancel Reservation
+// @Description  Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.
+// @Tags         Reservations
+// @Produce      json
+// @Param        id path int true "Reservation ID"
+// @Success      200 {object} map[string]interface{} "Cancellation result with refund info"
+// @Failure      400 {object} map[string]interface{} "Invalid reservation ID"
+// @Failure      401 {object} map[string]interface{} "Unauthorized action"
+// @Failure      404 {object} map[string]interface{} "Reservation not found"
+// @Failure      409 {object} map[string]interface{} "Invalid reservation state or trip status"
+// @Router       /trips/cancel_reservation/{id} [post]
 func CancelReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerUserID := c.Locals("user_id").(uint)
@@ -1079,9 +1090,12 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid reservation ID"})
 		}
 
+		var refundAmount, penaltyAmount float64
+
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var reservation models.Reservation
-			if err := tx.Preload("Trip.Driver").Preload("Passenger").First(&reservation, reservationID).Error; err != nil {
+			if err := tx.Preload("Trip.Driver").Preload("Passenger").
+				First(&reservation, reservationID).Error; err != nil {
 				return errors.New("reservation not found")
 			}
 
@@ -1095,69 +1109,62 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 				return errors.New("cannot cancel a trip that is already in progress or completed")
 			}
 
-			const cancellationWindow = 30 * time.Minute
-			const penaltyRate = 0.5
-			cancellationDeadline := reservation.Trip.ScheduledStartTime.Add(-cancellationWindow)
-
-			var tripToUpdate models.Trip
-			if err := tx.First(&tripToUpdate, reservation.TripID).Error; err != nil {
-				return errors.New("associated trip not found")
-			}
+			tripToUpdate := &reservation.Trip
 			tripToUpdate.Capacity += reservation.Seats
 			if tripToUpdate.Status == "booked" {
 				tripToUpdate.Status = "available"
 			}
 
-			if time.Now().After(cancellationDeadline) {
-				penaltyAmount := reservation.Amount * penaltyRate
-				refundAmount := reservation.Amount - penaltyAmount
-				compensation := penaltyAmount
+			cancellationDeadline := reservation.Trip.ScheduledStartTime.Add(-30 * time.Minute)
+			now := time.Now().In(time.Local)
+
+			if now.After(cancellationDeadline) {
+				penaltyAmount = reservation.Amount * 0.5
+				refundAmount = reservation.Amount - penaltyAmount
 
 				reservation.Passenger.Balance += int64(refundAmount)
-				reservation.Trip.Driver.Balance += int64(compensation)
+				reservation.Trip.Driver.Balance += int64(penaltyAmount)
 
 				reservation.Status = "cancelled_with_penalty"
 				reservation.EscrowStatus = "refunded_partially"
-
 			} else {
+				refundAmount = reservation.Amount
 				reservation.Passenger.Balance += int64(reservation.Amount)
 				reservation.Status = "cancelled"
 				reservation.EscrowStatus = "refunded"
 			}
 
-			if err := tx.Save(&reservation.Passenger).Error; err != nil {
-				return err
-			}
-			if err := tx.Save(&reservation.Trip.Driver).Error; err != nil {
-				return err
-			}
-			if err := tx.Save(&reservation).Error; err != nil {
-				return err
-			}
-			if err := tx.Save(&tripToUpdate).Error; err != nil {
-				return err
+			for _, entity := range []interface{}{&reservation.Passenger, &reservation.Trip.Driver, tripToUpdate, &reservation} {
+				if err := tx.Save(entity).Error; err != nil {
+					return err
+				}
 			}
 
 			return nil
 		})
 
 		if err != nil {
-			if err.Error() == "unauthorized: you can only cancel your own reservation" {
+			switch err.Error() {
+			case "unauthorized: you can only cancel your own reservation":
 				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "reservation not found" || err.Error() == "associated trip not found" {
+			case "reservation not found":
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "this reservation cannot be cancelled in its current state" ||
-				err.Error() == "cannot cancel a trip that is already in progress or completed" {
+			case "this reservation cannot be cancelled in its current state",
+				"cannot cancel a trip that is already in progress or completed":
 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			default:
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Your reservation has been successfully cancelled."})
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"message":        "Your reservation has been successfully cancelled.",
+			"refund_amount":  fmt.Sprintf("%.2f", refundAmount),
+			"penalty_amount": fmt.Sprintf("%.2f", penaltyAmount),
+		})
 	}
 }
+
 
 func CancelTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
