@@ -319,6 +319,8 @@ definitions:
         type: integer
       path:
         $ref: '#/definitions/models.PathSwagger'
+      path_id:
+        type: integer
       reservations:
         items:
           $ref: '#/definitions/models.ReservationSwagger'
@@ -766,11 +768,6 @@ paths:
       description: Allows a driver to accept a pending instant trip request. This
         is a first-come, first-served action.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Instant Trip Request ID
         in: path
         name: id
@@ -783,6 +780,11 @@ paths:
           description: The newly created trip object
           schema:
             $ref: '#/definitions/models.TripSwagger'
+        "400":
+          description: Invalid request ID
+          schema:
+            additionalProperties: true
+            type: object
         "401":
           description: Unauthorized
           schema:

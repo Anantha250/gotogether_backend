@@ -646,13 +646,6 @@ const docTemplate = `{
                 "summary": "Accept an Instant Trip",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
                         "type": "integer",
                         "description": "Instant Trip Request ID",
                         "name": "id",
@@ -665,6 +658,13 @@ const docTemplate = `{
                         "description": "The newly created trip object",
                         "schema": {
                             "$ref": "#/definitions/models.TripSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     },
                     "401": {
@@ -1861,6 +1861,9 @@ const docTemplate = `{
                 },
                 "path": {
                     "$ref": "#/definitions/models.PathSwagger"
+                },
+                "path_id": {
+                    "type": "integer"
                 },
                 "reservations": {
                     "type": "array",
