@@ -1185,7 +1185,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Create a new trip
       tags:
-      - Trip
+      - Trips
   /trips/estimate:
     post:
       consumes:
@@ -1238,7 +1238,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get all trips
       tags:
-      - Trip
+      - Trips
   /trips/view/{id}:
     get:
       consumes:
@@ -1271,7 +1271,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get trip by ID
       tags:
-      - Trip
+      - Trips
   /trips/view/status:
     get:
       consumes:
@@ -1298,7 +1298,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get trips optionally filtered by status
       tags:
-      - Trip
+      - Trips
   /user/profile/edit:
     patch:
       consumes:

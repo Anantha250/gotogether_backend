@@ -79,7 +79,7 @@ type EstimateTripPriceSwagger struct {
 // CreateTrip godoc
 // @Summary      Create a new trip
 // @Description  Allows a driver to create a new trip with vehicle, path, and timing info
-// @Tags         Trip
+// @Tags         Trips
 // @Accept       json
 // @Produce      json
 // @Param        trip  body      TripCreationRequest  true  "Trip creation details"
@@ -410,7 +410,7 @@ func GetAllLocations(db *gorm.DB) fiber.Handler {
 // GetAllTrips godoc
 // @Summary      Get all trips
 // @Description  Retrieves all trips with path, driver, vehicle, and reservations info
-// @Tags         Trip
+// @Tags         Trips
 // @Produce      json
 // @Success      200  {array}   models.TripSwagger  "List of trips"
 // @Failure      500  {object}  ErrorResponse      "Internal server error"
@@ -441,7 +441,7 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 // GetTripByID godoc
 // @Summary      Get trip by ID
 // @Description  Retrieve detailed info of a trip by its ID
-// @Tags         Trip
+// @Tags         Trips
 // @Accept       json
 // @Produce      json
 // @Param        id   path      int  true  "Trip ID"
@@ -481,7 +481,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 // GetTripsByStatus godoc
 // @Summary      Get trips optionally filtered by status
 // @Description  Retrieve trips, optionally filtered by status (e.g., available, completed)
-// @Tags         Trip
+// @Tags         Trips
 // @Accept       json
 // @Produce      json
 // @Param        status   query      string  false  "Trip status"

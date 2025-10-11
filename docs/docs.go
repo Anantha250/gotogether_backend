@@ -1007,7 +1007,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Create a new trip",
                 "parameters": [
@@ -1116,7 +1116,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get all trips",
                 "responses": {
@@ -1148,7 +1148,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get trips optionally filtered by status",
                 "parameters": [
@@ -1188,7 +1188,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get trip by ID",
                 "parameters": [
