@@ -187,6 +187,8 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		var resultingTrip models.Trip
+		var pickupLocationID uint
+		var dropoffLocationID uint
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var req models.InstantTripRequest
@@ -206,7 +208,6 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				return errors.New("this request has expired")
 			}
 
-
 			var driver models.Driver
 			if err := tx.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
 				return errors.New("driver profile not found")
@@ -217,6 +218,9 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				return fmt.Errorf("you do not have a registered vehicle of type '%s'", req.VehicleType)
 			}
 
+			distanceKm := Haversine(req.PickupLocation.Lat, req.PickupLocation.Lng, req.DropoffLocation.Lat, req.DropoffLocation.Lng)
+			durationSec := int((distanceKm / 50.0) * 3600) 
+
 			newPath := models.Path{
 				Name:      fmt.Sprintf("Instant Trip Path #%d", req.ID),
 				DriverID:  &driverUserID,
@@ -225,7 +229,6 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			if err := tx.Create(&newPath).Error; err != nil {
 				return err
 			}
-
 
 			resultingTrip = models.Trip{
 				DriverID:           driverUserID,
@@ -236,11 +239,12 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				Status:             "booked",
 				ScheduledStartTime: time.Now(),
 				Amount:             req.Price,
+				DistanceKm:         math.Round(distanceKm*100) / 100,
+				DurationSec:        durationSec,
 			}
 			if err := tx.Create(&resultingTrip).Error; err != nil {
 				return err
 			}
-
 
 			reservation := models.Reservation{
 				TripID:            resultingTrip.ID,
@@ -259,11 +263,11 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			req.Status = "accepted"
 			req.AcceptedDriverID = &driverUserID
 			req.ResultingTripID = &resultingTrip.ID
-			if err := tx.Save(&req).Error; err != nil {
-				return err
-			}
 
-			return nil
+			pickupLocationID = req.PickupLocationID
+			dropoffLocationID = req.DropoffLocationID
+
+			return tx.Save(&req).Error
 		})
 
 
@@ -280,14 +284,21 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			}
 		}
 
-		response := models.TripSwagger{
-			ID:                 resultingTrip.ID,
-			PathID:             resultingTrip.PathID,
-			CarType:            resultingTrip.CarType,
-			Capacity:           resultingTrip.Capacity,
-			Status:             resultingTrip.Status,
-			ScheduledStartTime: resultingTrip.ScheduledStartTime,
-			Amount:             resultingTrip.Amount,
+		response := fiber.Map{
+			"id":                   resultingTrip.ID,
+			"amount":               resultingTrip.Amount,
+			"status":               resultingTrip.Status,
+			"car_type":             resultingTrip.CarType,
+			"capacity":             resultingTrip.Capacity,
+			"distance_km":          resultingTrip.DistanceKm,
+			"duration_sec":         resultingTrip.DurationSec,
+			"scheduled_start_time": resultingTrip.ScheduledStartTime,
+			"path": fiber.Map{
+				"id":   resultingTrip.PathID,
+				"name": fmt.Sprintf("Instant Trip Path #%d", requestID),
+				"pickup_location_id":  pickupLocationID,
+				"dropoff_location_id": dropoffLocationID,
+			},
 		}
 
 		return c.Status(fiber.StatusOK).JSON(response)
