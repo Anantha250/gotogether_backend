@@ -998,6 +998,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/confirm/{id}/passenger": {
+            "post": {
+                "description": "Allows a passenger to confirm arrival at their dropoff location when close enough.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Confirm Passenger Arrival",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Current Location ID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.LocationConfirmationByIDRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Arrival confirmed successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or location",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Invalid state or too far from destination",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/trips/create": {
             "post": {
                 "description": "Allows a driver to create a new trip with vehicle, path, and timing info",
@@ -1881,6 +1952,15 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.LocationConfirmationByIDRequest": {
+            "type": "object",
+            "properties": {
+                "current_location_id": {
+                    "type": "integer",
+                    "example": 45
+                }
+            }
+        },
         "controllers.ReviewRequest": {
             "type": "object",
             "properties": {
@@ -2378,6 +2458,8 @@ var SwaggerInfo = &swag.Spec{
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
+	LeftDelim:        "{{",
+	RightDelim:       "}}",
 }
 
 func init() {

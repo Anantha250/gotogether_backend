@@ -168,6 +168,12 @@ definitions:
       reservation:
         $ref: '#/definitions/models.ReservationSwagger'
     type: object
+  controllers.LocationConfirmationByIDRequest:
+    properties:
+      current_location_id:
+        example: 45
+        type: integer
+    type: object
   controllers.ReviewRequest:
     properties:
       comment:
@@ -1193,6 +1199,54 @@ paths:
       tags:
       - Trips
       - Reservations
+  /trips/confirm/{id}/passenger:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to confirm arrival at their dropoff location
+        when close enough.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Current Location ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.LocationConfirmationByIDRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Arrival confirmed successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid request or location
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Invalid state or too far from destination
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Confirm Passenger Arrival
+      tags:
+      - Trips
   /trips/create:
     post:
       consumes:
