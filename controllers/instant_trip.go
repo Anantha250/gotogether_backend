@@ -122,16 +122,17 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 // @Description  Allows drivers to see available instant trip requests. Can be filtered by vehicle_type.
 // @Tags         Instant Trips
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        vehicle_type query string false "Filter by vehicle type (motorcycle, car, suv)"
 // @Success      200 {array} models.InstantTripRequestSwagger "A list of pending instant trip requests"
-// @Failure      401 {object} map[string]interface{} "Unauthorized"
+// @Failure      500 {object} map[string]interface{} "Internal server error"
 // @Router       /instant-trips/board [get]
 func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		vehicleType := c.Query("vehicle_type")
 
-		query := db.Preload("PickupLocation").Preload("DropoffLocation").
+		query := db.
+			Preload("PickupLocation").
+			Preload("DropoffLocation").
 			Where("status = ? AND expiry_time > ?", "pending", time.Now()).
 			Order("created_at desc")
 
@@ -143,9 +144,27 @@ func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 		if err := query.Find(&requests).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch trip board"})
 		}
-		return c.JSON(requests)
+
+		responses := make([]models.InstantTripRequestSwagger, len(requests))
+		for i, r := range requests {
+			responses[i] = models.InstantTripRequestSwagger{
+				ID:                r.ID,
+				PassengerID:       r.PassengerID,
+				PickupLocationID:  r.PickupLocationID,
+				DropoffLocationID: r.DropoffLocationID,
+				VehicleType:       r.VehicleType,
+				Price:             r.Price,
+				Status:            r.Status,
+				ExpiryTime:        r.ExpiryTime,
+				AcceptedDriverID:  r.AcceptedDriverID,
+				ResultingTripID:   r.ResultingTripID,
+			}
+		}
+
+		return c.JSON(responses)
 	}
 }
+
 
 // @Summary      Accept an Instant Trip
 // @Description  Allows a driver to accept a pending instant trip request. This is a first-come, first-served action.
