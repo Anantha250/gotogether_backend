@@ -1024,58 +1024,6 @@ paths:
       summary: Confirm passenger boarding time
       tags:
       - Trips
-  /reservations/{id}/confirm:
-    post:
-      consumes:
-      - application/json
-      description: Allows the driver to confirm or reject a pending reservation. Only
-        the assigned driver can perform this action.
-      parameters:
-      - description: Reservation ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      - description: Driver Confirmation Request
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/controllers.DriverConfirmationRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Reservation confirmation result
-          schema:
-            $ref: '#/definitions/models.ConfirmationResponse'
-        "400":
-          description: Invalid input or bad request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "404":
-          description: Reservation not found
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "409":
-          description: Conflict or unauthorized action
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal server error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: Confirm or Reject a Reservation
-      tags:
-      - Reservations
   /topup:
     post:
       consumes:
@@ -1298,6 +1246,58 @@ paths:
       summary: Estimate Trip Price
       tags:
       - Trips
+  /trips/reservations/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Allows the driver to confirm or reject a pending reservation. Only
+        the assigned driver can perform this action.
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Driver Confirmation Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DriverConfirmationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Reservation confirmation result
+          schema:
+            $ref: '#/definitions/models.ConfirmationResponse'
+        "400":
+          description: Invalid input or bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict or unauthorized action
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Confirm or Reject a Reservation
+      tags:
+      - Reservations
   /trips/view:
     get:
       description: Retrieves all trips with path, driver, vehicle, and reservations
