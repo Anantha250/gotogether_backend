@@ -1187,6 +1187,83 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/start/{id}": {
+            "post": {
+                "description": "Allows the driver to start a trip once it's ready to begin. Only the assigned driver can start the trip.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Start a Trip",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip started successfully",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.TripStatusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trip ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - not the trip's driver",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Trip cannot be started in its current state",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/trips/view": {
             "get": {
                 "description": "Retrieves all trips with path, driver, vehicle, and reservations info",
@@ -1863,6 +1940,39 @@ const docTemplate = `{
                 },
                 "vehicle_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "controllers.TripStatusDetail": {
+            "type": "object",
+            "properties": {
+                "driver_id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "scheduled_start_time": {
+                    "type": "string",
+                    "example": "2025-10-11T14:30:00Z"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "in_progress"
+                }
+            }
+        },
+        "controllers.TripStatusResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Trip started successfully!"
+                },
+                "trip": {
+                    "$ref": "#/definitions/controllers.TripStatusDetail"
                 }
             }
         },

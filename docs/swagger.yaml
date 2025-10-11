@@ -209,6 +209,29 @@ definitions:
     - scheduled_start_time
     - vehicle_id
     type: object
+  controllers.TripStatusDetail:
+    properties:
+      driver_id:
+        example: 3
+        type: integer
+      id:
+        example: 15
+        type: integer
+      scheduled_start_time:
+        example: "2025-10-11T14:30:00Z"
+        type: string
+      status:
+        example: in_progress
+        type: string
+    type: object
+  controllers.TripStatusResponse:
+    properties:
+      message:
+        example: Trip started successfully!
+        type: string
+      trip:
+        $ref: '#/definitions/controllers.TripStatusDetail'
+    type: object
   controllers.WithdrawRequest:
     properties:
       amount:
@@ -1298,6 +1321,58 @@ paths:
       summary: Confirm or Reject a Reservation
       tags:
       - Reservations
+  /trips/start/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Allows the driver to start a trip once it's ready to begin. Only
+        the assigned driver can start the trip.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip started successfully
+          schema:
+            $ref: '#/definitions/controllers.TripStatusResponse'
+        "400":
+          description: Invalid trip ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized - not the trip's driver
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Trip not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Trip cannot be started in its current state
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Start a Trip
+      tags:
+      - Trips
   /trips/view:
     get:
       description: Retrieves all trips with path, driver, vehicle, and reservations

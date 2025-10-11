@@ -82,6 +82,18 @@ type EstimateTripPriceSwagger struct {
 	Message        string  `json:"message" example:"Estimated price for your selected trip."`
 }
 
+type TripStatusDetail struct {
+	ID                  uint      `json:"id" example:"15"`
+	Status              string    `json:"status" example:"in_progress"`
+	DriverID            uint      `json:"driver_id" example:"3"`
+	ScheduledStartTime  time.Time `json:"scheduled_start_time" example:"2025-10-11T14:30:00Z"`
+}
+
+type TripStatusResponse struct {
+	Message string           `json:"message" example:"Trip started successfully!"`
+	Trip    TripStatusDetail `json:"trip"`
+}
+
 // CreateTrip godoc
 // @Summary      Create a new trip
 // @Description  Allows a driver to create a new trip with vehicle, path, and timing info
@@ -873,13 +885,28 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 }
 
 
+// @Summary      Start a Trip
+// @Description  Allows the driver to start a trip once it's ready to begin. Only the assigned driver can start the trip.
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "Trip ID"
+// @Success      200 {object} TripStatusResponse "Trip started successfully"
+// @Failure      400 {object} map[string]string "Invalid trip ID"
+// @Failure      401 {object} map[string]string "Unauthorized - not the trip's driver"
+// @Failure      404 {object} map[string]string "Trip not found"
+// @Failure      409 {object} map[string]string "Trip cannot be started in its current state"
+// @Failure      500 {object} map[string]string "Internal server error"
+// @Router       /trips/start/{id} [post]
 func StartTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
 		tripID, err := c.ParamsInt("id")
-		if err != nil {
+		if err != nil || tripID <= 0 {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
 		}
+
+		var updatedTrip models.Trip
 
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var trip models.Trip
@@ -898,34 +925,42 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 				return errors.New("trip cannot be started in its current state")
 			}
 
-			// if time.Now().Before(trip.ScheduledStartTime) {
-			// 	 return errors.New("it's not time to start the trip yet")
-			// }
-
 			trip.Status = "in_progress"
 			if err := tx.Save(&trip).Error; err != nil {
 				return errors.New("failed to update trip status")
 			}
 
+			updatedTrip = trip
 			return nil
 		})
 
 		if err != nil {
-			if err.Error() == "unauthorized: you are not the driver of this trip" {
+			switch err.Error() {
+			case "unauthorized: you are not the driver of this trip":
 				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "trip not found" {
+			case "trip not found":
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
-			}
-			if err.Error() == "trip cannot be started in its current state" {
+			case "trip cannot be started in its current state":
 				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			default:
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Trip started successfully!"})
+		resp := TripStatusResponse{
+			Message: "Trip started successfully!",
+			Trip: TripStatusDetail{
+				ID:     updatedTrip.ID,
+				Status: updatedTrip.Status,
+				DriverID: updatedTrip.DriverID,
+				ScheduledStartTime: updatedTrip.ScheduledStartTime,
+			},
+		}
+
+		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
+
 
 func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -941,9 +976,8 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		}
 
 		err = db.Transaction(func(tx *gorm.DB) error {
-			// 1. ค้นหา "Reservation" ของผู้โดยสารคนนี้ใน Trip นี้โดยเฉพาะ
 			var passengerReservation models.Reservation
-			err := tx.Preload("DropoffLocation").Preload("Trip.Driver"). // **สำคัญ: Preload "DropoffLocation"**
+			err := tx.Preload("DropoffLocation").Preload("Trip.Driver").
 											Where("trip_id = ? AND passenger_id = ?", tripID, passengerUserID).
 											First(&passengerReservation).Error
 			if err != nil {
