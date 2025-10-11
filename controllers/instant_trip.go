@@ -249,6 +249,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				EscrowStatus:      "pending",
 				Status:            "confirmed",
 				Seats:             1,
+				PickupLocationID:  req.PickupLocationID,
 				DropoffLocationID: req.DropoffLocationID,
 			}
 			if err := tx.Create(&reservation).Error; err != nil {
