@@ -230,6 +230,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			resultingTrip = models.Trip{
 				DriverID:           driverUserID,
 				PathID:             newPath.ID,
+				DriverVehicleID:    vehicle.ID,
 				CarType:            req.VehicleType,
 				Capacity:           vehicle.Seats - 1,
 				Status:             "booked",
