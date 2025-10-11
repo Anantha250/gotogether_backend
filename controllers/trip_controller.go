@@ -774,7 +774,7 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 // @Failure      404 {object} map[string]string "Reservation not found"
 // @Failure      409 {object} map[string]string "Conflict or unauthorized action"
 // @Failure      500 {object} map[string]string "Internal server error"
-// @Router       /reservations/{id}/confirm [post]
+// @Router       /trips/reservations/{id}/confirm [post]
 func ConfirmReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
