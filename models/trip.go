@@ -38,6 +38,7 @@ type TripSwagger struct {
 	ID                 uint                     `json:"id"`
 	Driver             *UserSwagger             `json:"driver,omitempty"`
 	Path               *PathSwagger             `json:"path,omitempty"`
+	PathID            uint                     `json:"path_id"`
 	DriverVehicle      *DriverVehicleSwagger    `json:"driver_vehicle,omitempty"`
 	Amount             float64                  `json:"amount"`
 	Status             string                   `json:"status"`
