@@ -528,17 +528,7 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 // @Accept       json
 // @Produce      json
 // @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
-// @Success      200 {object} EstimateTripPriceResponse "Estimated trip price details"
-// @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
-// @Failure      404 {object} map[string]interface{} "Location not found"
-// @Router       /trips/estimate [post]
-// @Summary      Estimate Trip Price
-// @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and number of seats.
-// @Tags         Trips
-// @Accept       json
-// @Produce      json
-// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
-// @Success      200 {object} EstimateTripPriceResponse "Estimated trip price details"
+// @Success      200 {object} EstimateTripPriceSwagger "Estimated trip price details"
 // @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
 // @Failure      404 {object} map[string]interface{} "Location not found"
 // @Router       /trips/estimate [post]
@@ -601,7 +591,7 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
-// @Param        request body FindAndJoinTripRequest true "Trip Search and Join Request"
+// @Param        request body models.FindAndJoinTrip true "Trip Search and Join Request"
 // @Success      200 {object} FindAndJoinTripResponse "Trip matched and reservation created"
 // @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
 // @Failure      404 {object} map[string]interface{} "No suitable trips found"

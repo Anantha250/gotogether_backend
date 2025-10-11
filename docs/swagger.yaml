@@ -95,6 +95,53 @@ definitions:
       message:
         type: string
     type: object
+  controllers.EstimateTripPriceRequest:
+    properties:
+      dropoff_location_id:
+        example: 2
+        type: integer
+      pickup_location_id:
+        example: 1
+        type: integer
+      seats_required:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
+        type: string
+    type: object
+  controllers.EstimateTripPriceSwagger:
+    properties:
+      base_fare:
+        example: 20
+        type: number
+      distance_km:
+        example: "4.32"
+        type: string
+      estimated_price:
+        example: "63.20"
+        type: string
+      message:
+        example: Estimated price for your selected trip.
+        type: string
+      rate_per_km:
+        example: 10
+        type: number
+      seats:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
+        type: string
+    type: object
+  controllers.FindAndJoinTripResponse:
+    properties:
+      message:
+        example: Successfully found a trip! Waiting for driver confirmation.
+        type: string
+      reservation:
+        $ref: '#/definitions/models.ReservationSwagger'
+    type: object
   controllers.ReviewRequest:
     properties:
       comment:
@@ -188,6 +235,24 @@ definitions:
         type: integer
       vehicle_type:
         description: car, motorcycle
+        type: string
+    type: object
+  models.FindAndJoinTrip:
+    properties:
+      desired_departure_time:
+        example: "2025-10-11T18:45:00Z"
+        type: string
+      dropoff_location_id:
+        example: 2
+        type: integer
+      pickup_location_id:
+        example: 1
+        type: integer
+      seats_required:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
         type: string
     type: object
   models.InstantTripRequestSwagger:
@@ -600,7 +665,7 @@ paths:
       summary: Apply to become a driver
       tags:
       - Driver
-  /driver/AddVehicle:
+  /driver/addVehicle:
     post:
       consumes:
       - application/json
@@ -1040,6 +1105,44 @@ paths:
       summary: Submit a review for a driver
       tags:
       - Trips
+  /trips/book:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to search for an available trip that matches
+        their pickup/dropoff and join it.
+      parameters:
+      - description: Trip Search and Join Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.FindAndJoinTrip'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip matched and reservation created
+          schema:
+            $ref: '#/definitions/controllers.FindAndJoinTripResponse'
+        "400":
+          description: Invalid input or validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: No suitable trips found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Trip not available or insufficient balance
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Find and Join a Trip
+      tags:
+      - Trips
   /trips/create:
     post:
       consumes:
@@ -1083,6 +1186,39 @@ paths:
       summary: Create a new trip
       tags:
       - Trip
+  /trips/estimate:
+    post:
+      consumes:
+      - application/json
+      description: Calculates an estimated fare for a trip based on pickup, dropoff,
+        vehicle type, and seat count.
+      parameters:
+      - description: Trip Price Estimation Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.EstimateTripPriceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Estimated trip price details
+          schema:
+            $ref: '#/definitions/controllers.EstimateTripPriceSwagger'
+        "400":
+          description: Invalid input or validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Location not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Estimate Trip Price
+      tags:
+      - Trips
   /trips/view:
     get:
       description: Retrieves all trips with path, driver, vehicle, and reservations

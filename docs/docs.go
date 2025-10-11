@@ -355,7 +355,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/driver/AddVehicle": {
+        "/driver/addVehicle": {
             "post": {
                 "description": "Allows an existing driver to add a new vehicle (maximum 3 vehicles per driver)",
                 "consumes": [
@@ -942,6 +942,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/trips/book": {
+            "post": {
+                "description": "Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Find and Join a Trip",
+                "parameters": [
+                    {
+                        "description": "Trip Search and Join Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.FindAndJoinTrip"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip matched and reservation created",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.FindAndJoinTripResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or validation failed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "No suitable trips found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Trip not available or insufficient balance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/trips/create": {
             "post": {
                 "description": "Allows a driver to create a new trip with vehicle, path, and timing info",
@@ -1001,6 +1056,54 @@ const docTemplate = `{
                         "description": "Internal server error",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/estimate": {
+            "post": {
+                "description": "Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Estimate Trip Price",
+                "parameters": [
+                    {
+                        "description": "Trip Price Estimation Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.EstimateTripPriceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Estimated trip price details",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.EstimateTripPriceSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or validation failed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Location not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -1520,6 +1623,72 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.EstimateTripPriceRequest": {
+            "type": "object",
+            "properties": {
+                "dropoff_location_id": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "pickup_location_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "seats_required": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
+                }
+            }
+        },
+        "controllers.EstimateTripPriceSwagger": {
+            "type": "object",
+            "properties": {
+                "base_fare": {
+                    "type": "number",
+                    "example": 20
+                },
+                "distance_km": {
+                    "type": "string",
+                    "example": "4.32"
+                },
+                "estimated_price": {
+                    "type": "string",
+                    "example": "63.20"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Estimated price for your selected trip."
+                },
+                "rate_per_km": {
+                    "type": "number",
+                    "example": 10
+                },
+                "seats": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
+                }
+            }
+        },
+        "controllers.FindAndJoinTripResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Successfully found a trip! Waiting for driver confirmation."
+                },
+                "reservation": {
+                    "$ref": "#/definitions/models.ReservationSwagger"
+                }
+            }
+        },
         "controllers.ReviewRequest": {
             "type": "object",
             "properties": {
@@ -1662,6 +1831,31 @@ const docTemplate = `{
                 "vehicle_type": {
                     "description": "car, motorcycle",
                     "type": "string"
+                }
+            }
+        },
+        "models.FindAndJoinTrip": {
+            "type": "object",
+            "properties": {
+                "desired_departure_time": {
+                    "type": "string",
+                    "example": "2025-10-11T18:45:00Z"
+                },
+                "dropoff_location_id": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "pickup_location_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "seats_required": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
                 }
             }
         },
