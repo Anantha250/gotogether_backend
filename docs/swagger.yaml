@@ -73,9 +73,20 @@ definitions:
       model_vehicle:
         type: string
       seats:
+        minimum: 1
         type: integer
       vehicle_type:
+        enum:
+        - motorcycle
+        - car
+        - suv
         type: string
+    required:
+    - description
+    - license_plate
+    - model_vehicle
+    - seats
+    - vehicle_type
     type: object
   controllers.ErrorResponse:
     properties:
@@ -183,20 +194,14 @@ definitions:
     properties:
       accepted_driver_id:
         type: integer
-      dropoff_location:
-        $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
         type: integer
       expiry_time:
         type: string
       id:
         type: integer
-      passenger:
-        $ref: '#/definitions/models.UserSwagger'
       passenger_id:
         type: integer
-      pickup_location:
-        $ref: '#/definitions/models.LocationSwagger'
       pickup_location_id:
         type: integer
       price:
@@ -272,11 +277,6 @@ definitions:
       dropoff_location:
         $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
-        description: |-
-          RequestedPickupLat  float64              `json:"requested_pickup_lat"`
-          RequestedPickupLng  float64              `json:"requested_pickup_lng"`
-          RequestedDropoffLat float64              `json:"requested_dropoff_lat"`
-          RequestedDropoffLng float64              `json:"requested_dropoff_lng"`
         type: integer
       dropoff_time:
         type: string
@@ -285,10 +285,12 @@ definitions:
       id:
         type: integer
       passenger:
-        allOf:
-        - $ref: '#/definitions/models.UserSwagger'
-        description: Trip               TripSwagger           `json:"trip"`
+        $ref: '#/definitions/models.UserSwagger'
       passenger_id:
+        type: integer
+      pickup_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      pickup_location_id:
         type: integer
       seats:
         type: integer
@@ -723,11 +725,6 @@ paths:
       description: Allows a passenger to create an urgent trip request, paying an
         extra fee. The request is posted on a board for drivers to accept.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Instant Trip Request Body
         in: body
         name: trip_request

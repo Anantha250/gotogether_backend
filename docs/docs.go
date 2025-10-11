@@ -549,13 +549,6 @@ const docTemplate = `{
                 "summary": "Create an Instant Trip Request",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
                         "description": "Instant Trip Request Body",
                         "name": "trip_request",
                         "in": "body",
@@ -1489,6 +1482,13 @@ const docTemplate = `{
         },
         "controllers.DriverRequest": {
             "type": "object",
+            "required": [
+                "description",
+                "license_plate",
+                "model_vehicle",
+                "seats",
+                "vehicle_type"
+            ],
             "properties": {
                 "description": {
                     "type": "string"
@@ -1503,10 +1503,16 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "seats": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1
                 },
                 "vehicle_type": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "motorcycle",
+                        "car",
+                        "suv"
+                    ]
                 }
             }
         },
@@ -1672,9 +1678,6 @@ const docTemplate = `{
                 "accepted_driver_id": {
                     "type": "integer"
                 },
-                "dropoff_location": {
-                    "$ref": "#/definitions/models.LocationSwagger"
-                },
                 "dropoff_location_id": {
                     "type": "integer"
                 },
@@ -1684,14 +1687,8 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
-                "passenger": {
-                    "$ref": "#/definitions/models.UserSwagger"
-                },
                 "passenger_id": {
                     "type": "integer"
-                },
-                "pickup_location": {
-                    "$ref": "#/definitions/models.LocationSwagger"
                 },
                 "pickup_location_id": {
                     "type": "integer"
@@ -1808,7 +1805,6 @@ const docTemplate = `{
                     "$ref": "#/definitions/models.LocationSwagger"
                 },
                 "dropoff_location_id": {
-                    "description": "RequestedPickupLat  float64              ` + "`" + `json:\"requested_pickup_lat\"` + "`" + `\nRequestedPickupLng  float64              ` + "`" + `json:\"requested_pickup_lng\"` + "`" + `\nRequestedDropoffLat float64              ` + "`" + `json:\"requested_dropoff_lat\"` + "`" + `\nRequestedDropoffLng float64              ` + "`" + `json:\"requested_dropoff_lng\"` + "`" + `",
                     "type": "integer"
                 },
                 "dropoff_time": {
@@ -1821,14 +1817,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "passenger": {
-                    "description": "Trip               TripSwagger           ` + "`" + `json:\"trip\"` + "`" + `",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/models.UserSwagger"
-                        }
-                    ]
+                    "$ref": "#/definitions/models.UserSwagger"
                 },
                 "passenger_id": {
+                    "type": "integer"
+                },
+                "pickup_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
+                },
+                "pickup_location_id": {
                     "type": "integer"
                 },
                 "seats": {

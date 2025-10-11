@@ -22,7 +22,6 @@ type CreateInstantTripRequest struct {
 // @Tags         Instant Trips
 // @Accept       json
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        trip_request body CreateInstantTripRequest true "Instant Trip Request Body"
 // @Success      201 {object} models.InstantTripRequestSwagger "Successfully created the instant trip request"
 // @Failure      400 {object} map[string]interface{} "Invalid input format or validation failed"
@@ -59,12 +58,12 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 		distance := Haversine(pickup.Lat, pickup.Lng, dropoff.Lat, dropoff.Lng)
 		basePrice := distance * ratePerKm
 
-		const minimumTripPrice = 20.0
-		if basePrice < minimumTripPrice {
-			basePrice = minimumTripPrice
-		}
+		var instantFee float64
 
-		instantFee := basePrice * 0.5
+		const minimumTripPrice = 20.0
+		basePrice = minimumTripPrice + basePrice
+
+		instantFee = basePrice * 0.5
 		totalPrice := basePrice + instantFee
 
 		var newRequest models.InstantTripRequest
