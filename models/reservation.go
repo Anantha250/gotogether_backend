@@ -17,10 +17,10 @@ type Reservation struct {
 	Trip         Trip    `gorm:"foreignKey:TripID"`
 	Passenger    User    `gorm:"foreignKey:PassengerID"`
 
-	RequestedPickupLat  float64 `json:"requested_pickup_lat"`
-	RequestedPickupLng  float64 `json:"requested_pickup_lng"`
-	RequestedDropoffLat float64 `json:"requested_dropoff_lat"`
-	RequestedDropoffLng float64 `json:"requested_dropoff_lng"`
+	PickupLocationID  uint     `json:"pickup_location_id"`
+
+    PickupLocation    Location `json:"pickup_location" gorm:"foreignKey:PickupLocationID"`
+
 
 	DropoffLocationID uint     `json:"dropoff_location_id"`
 	DropoffLocation   Location `gorm:"foreignKey:DropoffLocationID" json:"dropoff_location,omitempty"`
@@ -31,22 +31,24 @@ type Reservation struct {
 }
 
 type ReservationSwagger struct {
-    ID                 uint                  `json:"id"`
-    TripID             uint                  `json:"trip_id"`
-    PassengerID        uint                  `json:"passenger_id"`
-    Seats              int                   `json:"seats"`
-    Status             string                `json:"status"`
-    EscrowStatus       string                `json:"escrow_status"`
-    Amount             float64               `json:"amount"`
-    // Trip               TripSwagger           `json:"trip"`    
-    Passenger          UserSwagger           `json:"passenger"`  
-    // RequestedPickupLat  float64              `json:"requested_pickup_lat"`
-    // RequestedPickupLng  float64              `json:"requested_pickup_lng"`
-    // RequestedDropoffLat float64              `json:"requested_dropoff_lat"`
-    // RequestedDropoffLng float64              `json:"requested_dropoff_lng"`
-    DropoffLocationID  uint                  `json:"dropoff_location_id"`
-    DropoffLocation    LocationSwagger       `json:"dropoff_location,omitempty"` 
-    DailyPackageID     *uint                 `json:"daily_package_id,omitempty"`
-    BoardingTime       *time.Time            `json:"boarding_time,omitempty"`
-    DropoffTime        *time.Time            `json:"dropoff_time,omitempty"`
+    ID                 uint            `json:"id"`
+    TripID             uint            `json:"trip_id"`
+    PassengerID        uint            `json:"passenger_id"`
+    Seats              int             `json:"seats"`
+    Status             string          `json:"status"`
+    EscrowStatus       string          `json:"escrow_status"`
+    Amount             float64         `json:"amount"`
+
+    Passenger          UserSwagger     `json:"passenger"`
+
+    PickupLocationID   uint            `json:"pickup_location_id"`
+    PickupLocation     LocationSwagger `json:"pickup_location"`
+
+    DropoffLocationID  uint            `json:"dropoff_location_id"`
+    DropoffLocation    LocationSwagger `json:"dropoff_location,omitempty"`
+
+    DailyPackageID     *uint           `json:"daily_package_id,omitempty"`
+    BoardingTime       *time.Time      `json:"boarding_time,omitempty"`
+    DropoffTime        *time.Time      `json:"dropoff_time,omitempty"`
 }
+
