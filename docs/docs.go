@@ -1145,7 +1145,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Reservation confirmation result",
                         "schema": {
-                            "$ref": "#/definitions/models.ConfirmationResponse"
+                            "$ref": "#/definitions/controllers.ConfirmationResponse"
                         }
                     },
                     "400": {
@@ -1630,6 +1630,27 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.ConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "confirm"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Reservation confirmed successfully."
+                },
+                "reservation_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "status": {
+                    "type": "string",
+                    "example": "confirmed"
+                }
+            }
+        },
         "controllers.CreateInstantTripRequest": {
             "type": "object",
             "required": [
@@ -1872,27 +1893,6 @@ const docTemplate = `{
                 },
                 "score": {
                     "type": "integer"
-                }
-            }
-        },
-        "models.ConfirmationResponse": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "example": "confirm"
-                },
-                "message": {
-                    "type": "string",
-                    "example": "Reservation confirmed successfully."
-                },
-                "reservation_id": {
-                    "type": "integer",
-                    "example": 12
-                },
-                "status": {
-                    "type": "string",
-                    "example": "confirmed"
                 }
             }
         },

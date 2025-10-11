@@ -45,6 +45,21 @@ definitions:
       message:
         type: string
     type: object
+  controllers.ConfirmationResponse:
+    properties:
+      action:
+        example: confirm
+        type: string
+      message:
+        example: Reservation confirmed successfully.
+        type: string
+      reservation_id:
+        example: 12
+        type: integer
+      status:
+        example: confirmed
+        type: string
+    type: object
   controllers.CreateInstantTripRequest:
     properties:
       dropoff_location_id:
@@ -212,21 +227,6 @@ definitions:
         type: string
       score:
         type: integer
-    type: object
-  models.ConfirmationResponse:
-    properties:
-      action:
-        example: confirm
-        type: string
-      message:
-        example: Reservation confirmed successfully.
-        type: string
-      reservation_id:
-        example: 12
-        type: integer
-      status:
-        example: confirmed
-        type: string
     type: object
   models.DriverSwagger:
     properties:
@@ -1270,7 +1270,7 @@ paths:
         "200":
           description: Reservation confirmation result
           schema:
-            $ref: '#/definitions/models.ConfirmationResponse'
+            $ref: '#/definitions/controllers.ConfirmationResponse'
         "400":
           description: Invalid input or bad request
           schema:

@@ -769,7 +769,7 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 // @Produce      json
 // @Param        id path int true "Reservation ID"
 // @Param        request body DriverConfirmationRequest true "Driver Confirmation Request"
-// @Success      200 {object} models.ConfirmationResponse "Reservation confirmation result"
+// @Success      200 {object} ConfirmationResponse "Reservation confirmation result"
 // @Failure      400 {object} map[string]string "Invalid input or bad request"
 // @Failure      404 {object} map[string]string "Reservation not found"
 // @Failure      409 {object} map[string]string "Conflict or unauthorized action"
