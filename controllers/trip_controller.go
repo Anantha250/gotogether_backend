@@ -497,9 +497,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		Preload("DriverVehicle.Driver").
 		Preload("Reservations", func(db *gorm.DB) *gorm.DB {
 			return db.
-				Preload("Passenger").
-				Preload("PickupLocation").
-				Preload("DropoffLocation")
+				Preload("Passenger")
 		}).
 		First(&trip, tripID).Error
 
