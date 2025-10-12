@@ -490,14 +490,19 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
         userID := c.Locals("user_id").(uint)
 
         var trip models.Trip
-        err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
-            return db.Preload("Locations")
-        }).Preload("Driver").
-            Preload("Reservations", func(db *gorm.DB) *gorm.DB {
-				return db.Preload("Passenger")
-			}).
-            Preload("DriverVehicle.Driver").
-            First(&trip, tripID).Error
+		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
+			return db.Preload("Locations")
+		}).
+		Preload("Driver").
+		Preload("DriverVehicle.Driver").
+		Preload("Reservations", func(db *gorm.DB) *gorm.DB {
+			return db.
+				Preload("Passenger").
+				Preload("PickupLocation").
+				Preload("DropoffLocation")
+		}).
+		First(&trip, tripID).Error
+
 
         if err != nil {
             if errors.Is(err, gorm.ErrRecordNotFound) {
