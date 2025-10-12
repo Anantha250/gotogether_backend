@@ -284,7 +284,7 @@ func GetPathWithLocations(db *gorm.DB, pathID uint) (*dto.PathResponse, error) {
 	// Step 2: Get locations in order using a single query
 	var locations []dto.LocationResponse
 	if err := db.Table("locations").
-		Select("locations.id, locations.name").
+		Select("locations.id, locations.name"). // Select location ID and name
 		Joins("JOIN path_locations ON path_locations.location_id = locations.id").
 		Where("path_locations.path_id = ?", pathID).
 		Order("path_locations.order ASC").
@@ -307,9 +307,66 @@ func GetPathWithLocations(db *gorm.DB, pathID uint) (*dto.PathResponse, error) {
 	// return &path, nil
 }
 
+// func TestEndpoint(db *gorm.DB) fiber.Handler {
+// 	return func(c *fiber.Ctx) error {
+// 		// Create DateTime date = 13 9:00 AM
+// 		selected_day := int32(13)                                       // Day of the month
+// 		selected_time_only := time.Date(0, 1, 1, 8, 30, 0, 0, time.UTC) // 09:00:00
+
+// 		// Calculate time range (5 minutes before to 1 hour after)
+// 		start_time := selected_time_only.Add(-5 * time.Minute) // 08:55:00
+// 		end_time := selected_time_only.Add(1 * time.Hour)      // 10:00:00
+
+// 		// query for driver package that has date in their dates array that match the date 13
+// 		// and time is within 5 minutes past and 1 hour ahead of selected_time and status have to be false
+// 		var packages []models.DriverPackage
+// 		if err := db.Where("dates @> ?", pq.Array([]int32{selected_day})).
+// 			Where("time >= ? AND time <= ?", start_time.Format("15:04:05"), end_time.Format("15:04:05")).
+// 			Where("status = ?", false).
+// 			Find(&packages).Error; err != nil {
+// 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+// 				"error": "Cannot query driver packages",
+// 			})
+// 		}
+// 		// for each driver package find passenger packages that their time is within range of 30 minutes before dive package time to 30 minutes adte drive package time
+// 		// and their PickupLocation and DropoffLocation are in the path with pickup order < dropoff order
+// 		// and number of selected package must not > Capacity in DriverPackage
+// 		// and their status have to be false
+// 		for _, pkg := range packages {
+// 			// Convert DailyTime to time.Time, add/subtract time, then convert back to time strings
+// 			pkgTime := time.Time(pkg.Time)
+// 			startTime := pkgTime.Add(-30 * time.Minute)
+// 			endTime := pkgTime.Add(30 * time.Minute)
+
+// 			var passengerPackages []models.PassengerPackage
+// 			if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_packages.pickup_location_id AND pickup_pl.path_id = ?", pkg.PathID).
+// 				Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_packages.dropoff_location_id AND dropoff_pl.path_id = ?", pkg.PathID).
+// 				Where("passenger_packages.time BETWEEN ? AND ? AND passenger_packages.status = ? AND pickup_pl.order < dropoff_pl.order",
+// 					startTime.Format("15:04:05"), endTime.Format("15:04:05"), false).
+// 				Limit(pkg.Capacity).Find(&passengerPackages).Error; err != nil {
+// 				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+// 					"error": "Cannot query passenger packages",
+// 				})
+// 			}
+
+// 			// Optional: Print results for debugging
+// 			fmt.Printf("Driver Package ID: %d, Found %d matching passenger packages\n", pkg.ID, len(passengerPackages))
+// 		}
+
+// 		return c.JSON(fiber.Map{
+// 			"message":        "Test endpoint is working!",
+// 			"start_time":     start_time.Format("15:04:05"),
+// 			"end_time":       end_time.Format("15:04:05"),
+// 			"selected_day":   selected_day,
+// 			"selected_time":  selected_time_only.Format("15:04:05"),
+// 			"found_packages": len(packages),
+// 			"packages":       packages,
+// 		})
+// 	}
+// }
+
 func TestEndpoint(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		// Create DateTime date = 13 9:00 AM
 		selected_day := int32(13)                                       // Day of the month
 		selected_time_only := time.Date(0, 1, 1, 8, 30, 0, 0, time.UTC) // 09:00:00
 
@@ -317,50 +374,30 @@ func TestEndpoint(db *gorm.DB) fiber.Handler {
 		start_time := selected_time_only.Add(-5 * time.Minute) // 08:55:00
 		end_time := selected_time_only.Add(1 * time.Hour)      // 10:00:00
 
-		// query for driver package that has date in their dates array that match the date 13
-		// and time is within 5 minutes past and 1 hour ahead of selected_time and status have to be false
-		var packages []models.DriverPackage
-		if err := db.Where("dates @> ?", pq.Array([]int32{selected_day})).
-			Where("time >= ? AND time <= ?", start_time.Format("15:04:05"), end_time.Format("15:04:05")).
-			Where("status = ?", false).
-			Find(&packages).Error; err != nil {
+		var driverOffers []models.DriverOffer
+		if err := db.Table("driver_offers").Select("id, driver_id, path_id, vehicle_id, time, available_seats, price_per_seat").
+			Where("status = ? AND available_seats > 0 AND dates @> ? AND time BETWEEN ? AND ?", false, pq.Array([]int32{selected_day}), start_time.Format("15:04"), end_time.Format("15:04")).
+			Find(&driverOffers).Error; err != nil {
+			fmt.Println("Error fetching driver offers:", err)
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Cannot query driver packages",
+				"error": "Cannot query driver offers",
 			})
 		}
-		// for each driver package find passenger packages that their time is within range of 30 minutes before dive package time to 30 minutes adte drive package time
-		// and their PickupLocation and DropoffLocation are in the path with pickup order < dropoff order
-		// and number of selected package must not > Capacity in DriverPackage
-		// and their status have to be false
-		for _, pkg := range packages {
-			// Convert DailyTime to time.Time, add/subtract time, then convert back to time strings
-			pkgTime := time.Time(pkg.Time)
-			startTime := pkgTime.Add(-30 * time.Minute)
-			endTime := pkgTime.Add(30 * time.Minute)
+		offer := driverOffers[0]
+		start_Time := time.Time(offer.Time).Add(30 * time.Minute)
+		end_Time := start_Time.Add(1 * time.Hour)
 
-			var passengerPackages []models.PassengerPackage
-			if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_packages.pickup_location_id AND pickup_pl.path_id = ?", pkg.PathID).
-				Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_packages.dropoff_location_id AND dropoff_pl.path_id = ?", pkg.PathID).
-				Where("passenger_packages.time BETWEEN ? AND ? AND passenger_packages.status = ? AND pickup_pl.order < dropoff_pl.order",
-					startTime.Format("15:04:05"), endTime.Format("15:04:05"), false).
-				Limit(pkg.Capacity).Find(&passengerPackages).Error; err != nil {
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-					"error": "Cannot query passenger packages",
-				})
-			}
-
-			// Optional: Print results for debugging
-			fmt.Printf("Driver Package ID: %d, Found %d matching passenger packages\n", pkg.ID, len(passengerPackages))
+		var passengerRequests []models.PassengerRequest
+		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
+			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
+			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND pickup_pl.order < dropoff_pl.order",
+				start_Time.Format("15:04:05"), end_Time.Format("15:04:05"), false).
+			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
+			fmt.Println("Error fetching passenger requests:", err)
 		}
-
 		return c.JSON(fiber.Map{
-			"message":        "Test endpoint is working!",
-			"start_time":     start_time.Format("15:04:05"),
-			"end_time":       end_time.Format("15:04:05"),
-			"selected_day":   selected_day,
-			"selected_time":  selected_time_only.Format("15:04:05"),
-			"found_packages": len(packages),
-			"packages":       packages,
+			"matched package amount": len(passengerRequests),
+			"passenger_requests":     passengerRequests,
 		})
 	}
 }

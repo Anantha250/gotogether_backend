@@ -10,6 +10,7 @@ import (
 
 	Controller "Softdev_Backend/controllers"
 	Middleware "Softdev_Backend/middleware"
+	services "Softdev_Backend/service"
 )
 
 func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.App {
@@ -101,12 +102,12 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	// Driver
 	packageGroup.Post("/offers", Controller.CreateDriverOffer(db))
 	packageGroup.Get("/offers/me", Controller.GetMyDriverOffers(db))
-	packageGroup.Post("/offers/:id/cancel", Controller.CancelDriverOffer(db))
+	// packageGroup.Post("/offers/:id/cancel", Controller.CancelDriverOffer(db))
 
 	// Passenger
 	packageGroup.Post("/requests", Controller.CreatePassengerRequest(db))
 	packageGroup.Get("/requests/me", Controller.GetMyPassengerRequests(db))
-	packageGroup.Post("/requests/:id/cancel", Controller.CancelPassengerRequest(db))
+	// packageGroup.Post("/requests/:id/cancel", Controller.CancelPassengerRequest(db))
 
 	locationGroup := app.Group("/locations")
 	locationGroup.Get("/find-nearest", Controller.FindNearestLocationHandler(db))
@@ -144,6 +145,11 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Get("/test/path", Controller.GetPath(db))
 
 	app.Get("/test/test_endpoint", Controller.TestEndpoint(db))
+	app.Get("/test/daily_match", func(c *fiber.Ctx) error {
+		services.MatchOfferWithRequest(db)
+		return c.SendString("Daily match executed")
+	})
 
+	app.Post("/driver/add-vehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
 	return app
 }

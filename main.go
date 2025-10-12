@@ -31,13 +31,12 @@ import (
 
 	database "Softdev_Backend/database"
 	Router "Softdev_Backend/router"
-	"Softdev_Backend/service"
 
 	_ "Softdev_Backend/docs"
+
 	fiberSwagger "github.com/swaggo/fiber-swagger"
 
 	_ "gorm.io/gorm"
-
 )
 
 func main() {
@@ -70,10 +69,10 @@ func main() {
 
 	c := cron.New()
 
-    c.AddFunc("0 0 * * *", func() { 
-        fmt.Println("Running Daily Matcher Cron Job...")
-        services.MatchDeclarativeTrips(db) 
-    })
+	c.AddFunc("0 0 * * *", func() {
+		fmt.Println("Running Daily Matcher Cron Job...")
+		// services.MatchDeclarativeTrips(db)
+	})
 
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 

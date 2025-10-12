@@ -1,0 +1,120 @@
+package services
+
+import (
+	"Softdev_Backend/models"
+	"fmt"
+	"time"
+
+	"github.com/lib/pq"
+	"gorm.io/gorm"
+)
+
+func MatchOfferWithRequest(db *gorm.DB) {
+	fmt.Println("CRON JOB: Starting daily declarative trip matching...")
+	now := time.Now()
+	t := time.Date(now.Year(), now.Month(), 13, 8, 30, 0, 0, now.Location()) // เปลี่ยนเป็น t := time.Now().Add(2 * time.Hour) ถ้าจะใช้จริง
+	start_time := t.Add(-5 * time.Minute)
+	end_time := t.Add(1 * time.Hour)
+
+	var driverOffers []models.DriverOffer
+	if err := db.Table("driver_offers").Select("id, driver_id, path_id, vehicle_id, time, available_seats, price_per_seat").
+		Preload("Vehicle").
+		Where("status = ? AND available_seats > 0 AND dates @> ? AND time BETWEEN ? AND ?", false, pq.Array([]int32{int32(t.Day())}), start_time.Format("15:04"), end_time.Format("15:04")).
+		Find(&driverOffers).Error; err != nil {
+		fmt.Println("Error fetching driver offers:", err)
+		return
+	}
+
+	for _, offer := range driverOffers {
+		// Match each offer with the corresponding user requests
+		start_time := time.Time(offer.Time).Add(30 * time.Minute)
+		end_time := start_time.Add(1 * time.Hour)
+
+		var passengerRequests []models.PassengerRequest
+		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
+			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
+			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND pickup_pl.order < dropoff_pl.order",
+				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false).
+			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
+			fmt.Println("Error fetching passenger requests:", err)
+			continue
+		}
+
+		if len(passengerRequests) == 0 {
+			continue
+		}
+		available_seats := uint(offer.AvailableSeats)
+		var total_price float32 = 0.0
+		selected_requests := make([]*models.PassengerRequest, 0)
+		for _, request := range passengerRequests {
+			if request.SeatsRequired <= available_seats {
+				total_price += offer.PricePerSeat * float32(request.SeatsRequired)
+				available_seats -= request.SeatsRequired
+				selected_requests = append(selected_requests, &request)
+			}
+		}
+		if len(selected_requests) == 0 {
+			continue
+		}
+
+		err := db.Transaction(func(tx *gorm.DB) error {
+
+			offerTime := time.Time(offer.Time)
+			start_time := time.Date(now.Year(), now.Month(), now.Day(), offerTime.Hour(), offerTime.Minute(), offerTime.Second(), 0, now.Location())
+			trip := models.Trip{
+				DriverID:           offer.DriverID,
+				PathID:             offer.PathID,
+				CarType:            offer.Vehicle.VehicleType,
+				Capacity:           int(available_seats),
+				Status:             "booked",
+				ScheduledStartTime: start_time,
+				Amount:             float64(total_price),
+			}
+
+			//save trip
+			if err := tx.Create(&trip).Error; err != nil {
+				return err
+			}
+			fmt.Println("created trip", trip.CarType, "with amount", trip.Amount)
+
+			for _, req := range selected_requests {
+				reservation := models.Reservation{
+					TripID:            trip.ID,
+					PassengerID:       req.PassengerID,
+					Status:            "confirmed",
+					EscrowStatus:      "pending",
+					Amount:            float64(offer.PricePerSeat * float32(req.SeatsRequired)),
+					Seats:             int(req.SeatsRequired),
+					DropoffLocationID: req.DropoffLocationID,
+					// DailyPackageID:    &req.ID, // ไม่ work รอแก้ไข
+				}
+				fmt.Println("created reservation for request ID:", reservation.DailyPackageID, "with req ID", req.ID)
+
+				// save reservation
+				if err := tx.Create(&reservation).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			fmt.Println("Transaction failed:", err)
+		} else {
+			fmt.Println("Transaction succeeded for offer ID:", offer.ID)
+		}
+	}
+}
+
+// This function will be executed in 0:00 AM every day to reset the status of daily packages
+func ResetPackageStatus(db *gorm.DB) {
+	fmt.Println("CRON JOB: Resetting daily package status...")
+	if err := db.Model(&models.PassengerRequest{}).Where("status = ?", true).Update("status", false).Error; err != nil {
+		fmt.Println("Error resetting package status:", err)
+	}
+	fmt.Println("CRON JOB: Daily Passengers package status reset complete.")
+
+	if err := db.Model(&models.DriverOffer{}).Where("status = ?", true).Update("status", false).Error; err != nil {
+		fmt.Println("Error resetting driver offer status:", err)
+	}
+	fmt.Println("CRON JOB: Daily Drivers package status reset complete.")
+}

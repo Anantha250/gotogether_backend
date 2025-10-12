@@ -19,8 +19,8 @@ func Migrate(db *gorm.DB) {
 		&Models.Reservation{},
 		&Models.EmergencyTripRequest{},
 		&Models.Review{},
-		&Models.PassengerPackage{},
-		&Models.DriverPackage{},
+		&Models.PassengerRequest{},
+		&Models.DriverOffer{},
 	); err != nil {
 		panic("Failed to migrate database: " + err.Error())
 	}

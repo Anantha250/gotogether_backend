@@ -1,20 +1,20 @@
 package controllers
 
 import (
+	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
 	"errors"
 	"math"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 )
 
 type CreateDriverOfferRequest struct {
-	VehicleID     uint   `json:"vehicle_id" validate:"required"`
-	PathID        uint   `json:"path_id" validate:"required"`
-	Date          string `json:"date" validate:"required"`
-	DepartureTime string `json:"departure_time" validate:"required"`
+	VehicleID     uint             `json:"vehicle_id" validate:"required"`
+	PathID        uint             `json:"path_id" validate:"required"`
+	Dates         models.DayArray  `json:"dates" validate:"required"`
+	DepartureTime models.DailyTime `json:"departure_time" validate:"required"`
 }
 
 type CreatePassengerRequestRequest struct {
@@ -31,50 +31,74 @@ func CreateDriverOffer(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
 		var req CreateDriverOfferRequest
-		if err := c.BodyParser(&req); err != nil { return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"}) }
-		if err := validate.Struct(&req); err != nil { return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()}) }
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
+		}
+		if err := validate.Struct(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var driver models.Driver
-			if err := tx.First(&driver, "user_id = ?", driverUserID).Error; err != nil { return errors.New("driver profile not found") }
+			if err := tx.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
+				return errors.New("driver profile not found")
+			}
 			var vehicle models.DriverVehicle
-			if err := tx.First(&vehicle, "id = ? AND driver_id = ?", req.VehicleID, driver.ID).Error; err != nil { return errors.New("vehicle not found for this driver") }
+			if err := tx.First(&vehicle, "id = ? AND driver_id = ?", req.VehicleID, driver.ID).Error; err != nil {
+				return errors.New("vehicle not found for this driver")
+			}
 			var path models.Path
-			if err := tx.Preload("Locations").First(&path, "id = ? AND driver_id = ?", req.PathID, &driverUserID).Error; err != nil { return errors.New("path not found for this driver") }
-			if len(path.Locations) < 2 { return errors.New("path is invalid for price calculation") }
+			if err := tx.Preload("Locations").First(&path, "id = ? AND driver_id = ?", req.PathID, driverUserID).Error; err != nil {
+				return errors.New("path not found for this driver")
+			}
+			if len(path.Locations) < 2 {
+				return errors.New("path is invalid for price calculation")
+			}
 
 			startLoc, endLoc := path.Locations[0], path.Locations[len(path.Locations)-1]
 			distance := Haversine(startLoc.Lat, startLoc.Lng, endLoc.Lat, endLoc.Lng)
 
 			var ratePerKm float64
 			switch vehicle.VehicleType {
-			case "motorcycle": ratePerKm = 5.0
-			case "car": ratePerKm = 10.0
-			case "suv": ratePerKm = 15.0
+			case "motorcycle":
+				ratePerKm = 5.0
+			case "car":
+				ratePerKm = 10.0
+			case "suv":
+				ratePerKm = 15.0
 			}
 			amount := distance * ratePerKm
 			const minimumTripPrice = 20.0
-			if amount < minimumTripPrice { amount = minimumTripPrice }
-			
-			var pricePerSeat float64
-			if vehicle.Seats > 0 { pricePerSeat = amount / float64(vehicle.Seats) } else { pricePerSeat = amount }
+			if amount < minimumTripPrice {
+				amount = minimumTripPrice
+			}
 
-			offerDate, _ := time.Parse("2006-01-02", req.Date)
+			var pricePerSeat float64
+			if vehicle.Seats > 0 {
+				pricePerSeat = amount / float64(vehicle.Seats)
+			} else {
+				pricePerSeat = amount
+			}
+
+			price := float32(math.Round(pricePerSeat*100) / 100) // Round to 2 decimal places
+
 			newOffer := models.DriverOffer{
 				DriverID:       driver.ID,
 				VehicleID:      req.VehicleID,
 				PathID:         req.PathID,
-				OfferDate:      offerDate,
-				DepartureTime:  req.DepartureTime,
-				PricePerSeat:   math.Round(pricePerSeat*100) / 100,
+				Dates:          req.Dates,
+				Time:           req.DepartureTime,
+				PricePerSeat:   price,
 				OriginalSeats:  vehicle.Seats,
 				AvailableSeats: vehicle.Seats,
-				Status:         "open",
+				Status:         false,
 			}
 			return tx.Create(&newOffer).Error
 		})
 
-		if err != nil { return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()}) }
+		if err != nil {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+		}
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "Driver offer created successfully."})
 	}
 }
@@ -82,25 +106,39 @@ func CreateDriverOffer(db *gorm.DB) fiber.Handler {
 func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
-		var req CreatePassengerRequestRequest
-		if err := c.BodyParser(&req); err != nil { return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"}) }
-		if err := validate.Struct(&req); err != nil { return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()}) }
+		passengerPackage := &models.PassengerRequest{}
+		if err := c.BodyParser(passengerPackage); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "Cannot parse JSON",
+			})
+		}
+		passengerPackage.PassengerID = passengerID
+		// Validate required fields
+		if passengerPackage.PickupLocationID == 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "PickupLocationID is required",
+			})
+		}
+		if passengerPackage.DropoffLocationID == 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "DropoffLocationID is required",
+			})
+		}
 
-		requestDate, _ := time.Parse("2006-01-02", req.Date)
-		newRequest := models.PassengerRequest{
-			PassengerID:       passengerID,
-			PickupLocationID:  req.PickupLocationID,
-			DropoffLocationID: req.DropoffLocationID,
-			RequestDate:       requestDate,
-			DesiredTimeStart:  req.DesiredTimeStart,
-			DesiredTimeEnd:    req.DesiredTimeEnd,
-			SeatsRequired:     req.SeatsRequired,
-			Status:            "pending",
+		// Create the passenger package in database
+		if err := db.Create(&passengerPackage).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "Cannot create passenger package",
+			})
 		}
-		if err := db.Create(&newRequest).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to create passenger request"})
-		}
-		return c.Status(fiber.StatusCreated).JSON(newRequest)
+
+		// Return the created package with ID
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"passenger_id": passengerPackage.PassengerID,
+			"dates":        passengerPackage.Dates,
+			"time":         passengerPackage.Time,
+			"LocationIDs":  []uint{passengerPackage.PickupLocationID, passengerPackage.DropoffLocationID},
+		})
 	}
 }
 
@@ -111,12 +149,14 @@ func GetMyDriverOffers(db *gorm.DB) fiber.Handler {
 		if err := db.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver profile not found"})
 		}
-		
-		var offers []models.DriverOffer
-		if err := db.Preload("Path").Preload("Vehicle").
+
+		var offers []dto.DriverOfferResponse
+		if err := db.Table("driver_offers").
+			Select("id, driver_id, vehicle_id, path_id, dates, time, price_per_seat, original_seats, available_seats, status").
+			Preload("Path").Preload("Vehicle").
 			Where("driver_id = ?", driver.ID).
-			Order("offer_date desc").
-			Find(&offers).Error; err != nil {
+			Order("time desc").
+			Scan(&offers).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve your offers"})
 		}
 		return c.Status(fiber.StatusOK).JSON(offers)
@@ -130,18 +170,20 @@ func CancelDriverOffer(db *gorm.DB) fiber.Handler {
 
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var driver models.Driver
-			if err := tx.First(&driver, "user_id = ?", driverUserID).Error; err != nil { return errors.New("driver not found") }
+			if err := tx.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
+				return errors.New("driver not found")
+			}
 
 			var offer models.DriverOffer
 			if err := tx.First(&offer, "id = ? AND driver_id = ?", offerID, driver.ID).Error; err != nil {
 				return errors.New("offer not found or you are not the owner")
 			}
-			if offer.Status != "open" {
-				return errors.New("cannot cancel an offer that is already full or cancelled")
-			}
+			// if offer.Status != "open" {
+			// 	return errors.New("cannot cancel an offer that is already full or cancelled")
+			// }
 
-			offer.Status = "cancelled"
-			return tx.Save(&offer).Error
+			// offer.Status = "cancelled"
+			return tx.Delete(&offer).Error // soft delete ยังอยู่ใน database
 		})
 
 		if err != nil {
@@ -154,7 +196,7 @@ func CancelDriverOffer(db *gorm.DB) fiber.Handler {
 func GetMyPassengerRequests(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
-		
+
 		var requests []models.PassengerRequest
 		if err := db.Preload("PickupLocation").Preload("DropoffLocation").Preload("ResultingTrip").
 			Where("passenger_id = ?", passengerID).
@@ -165,6 +207,7 @@ func GetMyPassengerRequests(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(requests)
 	}
 }
+
 func CancelPassengerRequest(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
@@ -174,15 +217,15 @@ func CancelPassengerRequest(db *gorm.DB) fiber.Handler {
 		if err := db.First(&request, "id = ? AND passenger_id = ?", requestID, passengerID).Error; err != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Request not found or you are not the owner"})
 		}
-		if request.Status != "pending" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Cannot cancel a request that has already been matched or expired"})
-		}
+		// if request.Status != "pending" {
+		// 	return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Cannot cancel a request that has already been matched or expired"})
+		// }
 
-		request.Status = "cancelled"
-		if err := db.Save(&request).Error; err != nil {
+		// request.Status = "cancelled"
+		if err := db.Delete(&request).Error; err != nil { // soft delete ยังอยู่ใน database
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to cancel request"})
 		}
-		
+
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "Your request has been cancelled successfully"})
 	}
 }
