@@ -104,6 +104,26 @@ type CancelTripResponse struct {
 	PenaltyApplied     bool   `json:"penalty_applied" example:"true"`
 }
 
+type TripDetailResponse struct {
+	ID                 uint                           `json:"id"`
+	Driver             *models.UserSwagger            `json:"driver"`
+	Path               *models.PathSwagger            `json:"path"`
+	DriverVehicle      *models.DriverVehicleSwagger   `json:"driver_vehicle"`
+	Amount             float64                        `json:"amount"`
+	Status             string                         `json:"status"`
+	CarType            string                         `json:"car_type"`
+	Capacity           int                            `json:"capacity"`
+	DistanceKm         float64                        `json:"distance_km"`
+	DurationSec        int                            `json:"duration_sec"`
+	ScheduledStartTime time.Time                      `json:"scheduled_start_time"`
+	Reservations       []struct {
+		models.ReservationSwagger
+		PickupLocationID  uint `json:"pickup_location_id"`
+		DropoffLocationID uint `json:"dropoff_location_id"`
+	} `json:"reservations"`
+}
+
+
 // CreateTrip godoc
 // @Summary      Create a new trip
 // @Description  Allows a driver to create a new trip with vehicle, path, and timing info
@@ -473,88 +493,84 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 // @Accept       json
 // @Produce      json
 // @Param        id   path      int  true  "Trip ID"
-// @Success      200  {object}  models.TripSwagger  "Trip details"
+// @Success      200  {object}  TripDetailResponse  "Trip details"
 // @Failure      400  {object}  ErrorResponse      "Invalid trip ID"
 // @Failure      403  {object}  map[string]interface{} "Unauthorized access to this trip"
 // @Failure      404  {object}  ErrorResponse      "Trip not found"
 // @Failure      500  {object}  ErrorResponse      "Internal server error"
 // @Router       /trips/view/{id} [get]
 func GetTripByID(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        idStr := c.Params("id")
-        tripID, err := strconv.Atoi(idStr)
-        if err != nil {
-            return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
-        }
+	return func(c *fiber.Ctx) error {
+		idStr := c.Params("id")
+		tripID, err := strconv.Atoi(idStr)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
+		}
 
-        userID := c.Locals("user_id").(uint)
+		userID := c.Locals("user_id").(uint)
 
-        var trip models.Trip
+		var trip models.Trip
 		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
 			return db.Preload("Locations")
 		}).
-		Preload("Driver").
-		Preload("DriverVehicle.Driver").
-		Preload("Reservations", func(db *gorm.DB) *gorm.DB {
-			return db.
-				Preload("Passenger")
-		}).
-		First(&trip, tripID).Error
+			Preload("Driver").
+			Preload("DriverVehicle.Driver").
+			Preload("Reservations", func(db *gorm.DB) *gorm.DB {
+				return db.Preload("Passenger")
+			}).
+			First(&trip, tripID).Error
 
-
-        if err != nil {
-            if errors.Is(err, gorm.ErrRecordNotFound) {
-                return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
-            }
-            return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
-        }
-
-        if trip.DriverID != userID {
-            authorized := false
-            for _, res := range trip.Reservations {
-                if res.PassengerID == userID {
-                    authorized = true
-                    break
-                }
-            }
-            if !authorized {
-                return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "You are not authorized to view this trip"})
-            }
-        }
-
-        tripSwagger := MapTripToSwagger(trip)
-        type reservationWithIDs struct {
-			models.ReservationSwagger
-			PickupLocationID  uint `json:"pickup_location_id"`
-			DropoffLocationID uint `json:"dropoff_location_id"`
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
 		}
 
-		reservations := make([]reservationWithIDs, len(trip.Reservations))
+		if trip.DriverID != userID {
+			authorized := false
+			for _, res := range trip.Reservations {
+				if res.PassengerID == userID {
+					authorized = true
+					break
+				}
+			}
+			if !authorized {
+				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "You are not authorized to view this trip"})
+			}
+		}
+
+		tripSwagger := MapTripToSwagger(trip)
+
+		response := TripDetailResponse{
+			ID:                 tripSwagger.ID,
+			Driver:             tripSwagger.Driver,
+			Path:               tripSwagger.Path,
+			DriverVehicle:      tripSwagger.DriverVehicle,
+			Amount:             tripSwagger.Amount,
+			Status:             tripSwagger.Status,
+			CarType:            tripSwagger.CarType,
+			Capacity:           tripSwagger.Capacity,
+			DistanceKm:         tripSwagger.DistanceKm,
+			DurationSec:        tripSwagger.DurationSec,
+			ScheduledStartTime: tripSwagger.ScheduledStartTime,
+		}
+
 		for i, r := range trip.Reservations {
-			reservations[i] = reservationWithIDs{
+			res := struct {
+				models.ReservationSwagger
+				PickupLocationID  uint `json:"pickup_location_id"`
+				DropoffLocationID uint `json:"dropoff_location_id"`
+			}{
 				ReservationSwagger: tripSwagger.Reservations[i],
 				PickupLocationID:   r.PickupLocationID,
 				DropoffLocationID:  r.DropoffLocationID,
 			}
-		}
-
-		response := fiber.Map{
-			"id":                 tripSwagger.ID,
-			"driver":             tripSwagger.Driver,
-			"path":               tripSwagger.Path,
-			"driver_vehicle":     tripSwagger.DriverVehicle,
-			"amount":             tripSwagger.Amount,
-			"status":             tripSwagger.Status,
-			"car_type":           tripSwagger.CarType,
-			"capacity":           tripSwagger.Capacity,
-			"distance_km":        tripSwagger.DistanceKm,
-			"duration_sec":       tripSwagger.DurationSec,
-			"scheduled_start_time": tripSwagger.ScheduledStartTime,
-			"reservations":       reservations,
+			response.Reservations = append(response.Reservations, res)
 		}
 
 		return c.JSON(response)
-    }
+	}
 }
 
 
