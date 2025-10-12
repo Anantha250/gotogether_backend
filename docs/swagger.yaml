@@ -1041,26 +1041,28 @@ paths:
       summary: Get all locations
       tags:
       - Locations
-  /locations/{id}:
+  /locations/list:
     get:
       consumes:
       - application/json
-      description: Retrieve location detail by its ID
+      description: Retrieve multiple locations by comma-separated IDs
       parameters:
-      - description: Location ID
-        in: path
-        name: id
+      - description: Comma-separated location IDs (e.g. 1,2,3)
+        in: query
+        name: ids
         required: true
-        type: integer
+        type: string
       produces:
       - application/json
       responses:
         "200":
-          description: Location details
+          description: List of locations
           schema:
-            $ref: '#/definitions/models.LocationSwagger'
-        "404":
-          description: Location not found
+            items:
+              $ref: '#/definitions/models.LocationSwagger'
+            type: array
+        "400":
+          description: Invalid query
           schema:
             additionalProperties: true
             type: object
@@ -1069,7 +1071,7 @@ paths:
           schema:
             additionalProperties: true
             type: object
-      summary: Get location by ID
+      summary: Get multiple locations by IDs
       tags:
       - Locations
   /reports:

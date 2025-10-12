@@ -714,9 +714,9 @@
                 }
             }
         },
-        "/locations/{id}": {
+        "/locations/list": {
             "get": {
-                "description": "Retrieve location detail by its ID",
+                "description": "Retrieve multiple locations by comma-separated IDs",
                 "consumes": [
                     "application/json"
                 ],
@@ -726,25 +726,28 @@
                 "tags": [
                     "Locations"
                 ],
-                "summary": "Get location by ID",
+                "summary": "Get multiple locations by IDs",
                 "parameters": [
                     {
-                        "type": "integer",
-                        "description": "Location ID",
-                        "name": "id",
-                        "in": "path",
+                        "type": "string",
+                        "description": "Comma-separated location IDs (e.g. 1,2,3)",
+                        "name": "ids",
+                        "in": "query",
                         "required": true
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Location details",
+                        "description": "List of locations",
                         "schema": {
-                            "$ref": "#/definitions/models.LocationSwagger"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            }
                         }
                     },
-                    "404": {
-                        "description": "Location not found",
+                    "400": {
+                        "description": "Invalid query",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
