@@ -181,7 +181,6 @@ func Withdraw(db *gorm.DB) fiber.Handler {
 // @Tags         Wallet
 // @Accept       json
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Success      200 {array} models.TransactionSwagger "List of transactions"
 // @Failure      401 {object} ErrorResponse
 // @Router       /transactions/history [get]
