@@ -396,6 +396,12 @@ func LinkBankAccount(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Bank account number must be 10–12 digits"})
 		}
 
+		if driver.BankAccountNumber == req.BankAccountNumber {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "This account is already linked",
+			})
+		}
+
 		var existing models.Driver
 		if err := db.Where("bank_account_number = ? AND id != ?", req.BankAccountNumber, driver.ID).First(&existing).Error; err == nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
