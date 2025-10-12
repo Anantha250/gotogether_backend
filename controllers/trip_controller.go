@@ -475,6 +475,7 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 // @Param        id   path      int  true  "Trip ID"
 // @Success      200  {object}  models.TripSwagger  "Trip details"
 // @Failure      400  {object}  ErrorResponse      "Invalid trip ID"
+// @Failure      403  {object}  map[string]interface{} "Unauthorized access to this trip"
 // @Failure      404  {object}  ErrorResponse      "Trip not found"
 // @Failure      500  {object}  ErrorResponse      "Internal server error"
 // @Router       /trips/view/{id} [get]
@@ -486,13 +487,17 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
             return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
         }
 
-        var trip models.Trip
+        userID := c.Locals("user_id").(uint)
 
+        var trip models.Trip
         err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
             return db.Preload("Locations")
-        }).Preload("Driver").Preload("Reservations", func(db *gorm.DB) *gorm.DB {
-            return db.Where("status = ? OR status = ?", "confirmed", "completed").Preload("Passenger")
-        }).Preload("DriverVehicle").Preload("DriverVehicle.Driver").First(&trip, tripID).Error
+        }).Preload("Driver").
+            Preload("Reservations", func(db *gorm.DB) *gorm.DB {
+				return db.Preload("Passenger")
+			}).
+            Preload("DriverVehicle.Driver").
+            First(&trip, tripID).Error
 
         if err != nil {
             if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -501,10 +506,24 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
             return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
         }
 
+        if trip.DriverID != userID {
+            authorized := false
+            for _, res := range trip.Reservations {
+                if res.PassengerID == userID {
+                    authorized = true
+                    break
+                }
+            }
+            if !authorized {
+                return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "You are not authorized to view this trip"})
+            }
+        }
+
         tripSwagger := MapTripToSwagger(trip)
         return c.JSON(tripSwagger)
     }
 }
+
 
 // GetTripsByStatus godoc
 // @Summary      Get trips optionally filtered by status

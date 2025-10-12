@@ -1563,6 +1563,11 @@ paths:
           description: Invalid trip ID
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Unauthorized access to this trip
+          schema:
+            additionalProperties: true
+            type: object
         "404":
           description: Trip not found
           schema:
