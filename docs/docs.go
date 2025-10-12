@@ -698,7 +698,7 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Location"
+                    "Locations"
                 ],
                 "summary": "Get all locations",
                 "responses": {

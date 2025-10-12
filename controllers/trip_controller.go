@@ -439,7 +439,7 @@ func GetVehiclesByDriverID(db *gorm.DB) fiber.Handler {
 // GetAllLocations godoc
 // @Summary      Get all locations
 // @Description  Retrieves a list of all available locations
-// @Tags         Location
+// @Tags         Locations
 // @Produce      json
 // @Success      200  {array}   models.LocationSwagger  "List of locations"
 // @Failure      500  {object}  ErrorResponse          "Internal server error"

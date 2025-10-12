@@ -1040,7 +1040,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get all locations
       tags:
-      - Location
+      - Locations
   /locations/{id}:
     get:
       consumes:
