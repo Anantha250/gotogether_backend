@@ -181,6 +181,25 @@ definitions:
       reservation:
         $ref: '#/definitions/models.ReservationSwagger'
     type: object
+  controllers.LinkBankAccountRequest:
+    properties:
+      bank_account_name:
+        example: Anantachai Jarnjuea
+        type: string
+      bank_account_number:
+        example: "1234567890"
+        type: string
+      bank_code:
+        example: "014"
+        type: string
+      bank_name:
+        example: SCB
+        type: string
+    required:
+    - bank_account_name
+    - bank_account_number
+    - bank_name
+    type: object
   controllers.LocationConfirmationByIDRequest:
     properties:
       current_location_id:
@@ -332,6 +351,14 @@ definitions:
     type: object
   models.DriverSwagger:
     properties:
+      bank_account_name:
+        type: string
+      bank_account_number:
+        type: string
+      bank_code:
+        type: string
+      bank_name:
+        type: string
       driving_license:
         type: string
       id:
@@ -900,6 +927,47 @@ paths:
       summary: Get driver trip history
       tags:
       - Driver
+  /driver/linkbank:
+    post:
+      consumes:
+      - application/json
+      description: Allows driver to link or update their bank account information
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Bank account details
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.LinkBankAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Bank account linked successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Driver not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Link Bank Account
+      tags:
+      - Driver
   /driver/vehicles:
     get:
       description: Retrieves all active vehicles associated with the currently authenticated
@@ -1240,12 +1308,22 @@ paths:
     get:
       consumes:
       - application/json
-      description: Retrieve user's top-up and withdraw history
+      - application/json
+      description: |-
+        Retrieve user's top-up and withdraw history
+        Retrieve user's wallet transaction history
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
       produces:
+      - application/json
       - application/json
       responses:
         "200":
-          description: List of transactions
+          description: Transaction history
           schema:
             items:
               $ref: '#/definitions/models.TransactionSwagger'
@@ -1256,6 +1334,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get Transaction History
       tags:
+      - Wallet
       - Wallet
   /trips/{id}/rating:
     post:
@@ -1818,6 +1897,38 @@ paths:
       summary: Upload user profile picture
       tags:
       - User Profile
+  /wallet/transactions/history:
+    get:
+      consumes:
+      - application/json
+      - application/json
+      description: |-
+        Retrieve user's top-up and withdraw history
+        Retrieve user's wallet transaction history
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - application/json
+      - application/json
+      responses:
+        "200":
+          description: Transaction history
+          schema:
+            items:
+              $ref: '#/definitions/models.TransactionSwagger'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get Transaction History
+      tags:
+      - Wallet
+      - Wallet
   /withdraw:
     post:
       consumes:

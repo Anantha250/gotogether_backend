@@ -77,6 +77,8 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
 
+	app.Post("/driver/linkbank", Middleware.JWT_Handler(), Controller.LinkBankAccount(db))
+
 	app.Get("/locations", Controller.GetAllLocations(db))
 
 	app.Get("/locations/list", Controller.GetLocationsByIDs(db))

@@ -8,6 +8,11 @@ type Driver struct {
 	DrivingLicense string `json:"driving_license"`
 
 	Vehicles []DriverVehicle `json:"vehicles"`
+
+	BankAccountName  string `json:"bank_account_name"`
+	BankAccountNumber string `json:"bank_account_number"`
+	BankName          string `json:"bank_name"`
+	BankCode          string `json:"bank_code"`
 }
 
 type DriverSwagger struct {
@@ -16,4 +21,9 @@ type DriverSwagger struct {
 	DrivingLicense string `json:"driving_license"`
 
 	Vehicles []DriverVehicleSwagger `json:"vehicles"`
+
+	BankAccountName   string `json:"bank_account_name"`
+	BankAccountNumber string `json:"bank_account_number"`
+	BankName          string `json:"bank_name"`
+	BankCode          string `json:"bank_code"`
 }

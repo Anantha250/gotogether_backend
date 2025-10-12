@@ -34,6 +34,13 @@ type ApplyDriverResponse struct {
 	Driver  models.DriverSwagger `json:"driver"`
 }
 
+type LinkBankAccountRequest struct {
+	BankAccountName   string `json:"bank_account_name" validate:"required" example:"Anantachai Jarnjuea"`
+	BankAccountNumber string `json:"bank_account_number" validate:"required" example:"1234567890"`
+	BankName          string `json:"bank_name" validate:"required" example:"SCB"`
+	BankCode          string `json:"bank_code" example:"014"`
+}
+
 // ApplyDriver godoc
 // @Summary      Apply to become a driver
 // @Description  Create a driver profile and register a vehicle for the user
@@ -350,3 +357,45 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
+
+// @Summary      Link Bank Account
+// @Description  Allows driver to link or update their bank account information
+// @Tags         Driver
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Param        body body LinkBankAccountRequest true "Bank account details"
+// @Success      200 {object} map[string]string "Bank account linked successfully"
+// @Failure      400 {object} map[string]string "Invalid input"
+// @Failure      404 {object} map[string]string "Driver not found"
+// @Router       /driver/linkbank [post]
+func LinkBankAccount(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var req LinkBankAccountRequest
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
+		}
+
+
+		var driver models.Driver
+		if err := db.Where("user_id = ?", userID).First(&driver).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver not found"})
+		}
+
+		driver.BankAccountName = req.BankAccountName
+		driver.BankAccountNumber = req.BankAccountNumber
+		driver.BankName = req.BankName
+		driver.BankCode = req.BankCode
+
+		if err := db.Save(&driver).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to link bank account"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message": "Bank account linked successfully",
+		})
+	}
+}
+
