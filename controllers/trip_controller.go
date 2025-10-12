@@ -573,6 +573,38 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// GetLocationByID godoc
+// @Summary      Get location by ID
+// @Description  Retrieve location detail by its ID
+// @Tags         Locations
+// @Accept       json
+// @Produce      json
+// @Param        id   path      int  true  "Location ID"
+// @Success      200  {object}  models.Location  "Location details"
+// @Failure      404  {object}  map[string]interface{} "Location not found"
+// @Failure      500  {object}  map[string]interface{} "Internal server error"
+// @Router       /locations/{id} [get]
+func GetLocationByID(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		idStr := c.Params("id")
+		locationID, err := strconv.Atoi(idStr)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid location ID"})
+		}
+
+		var location models.Location
+		if err := db.First(&location, locationID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Location not found"})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+		}
+
+		return c.JSON(location)
+	}
+}
+
+
 
 // GetTripsByStatus godoc
 // @Summary      Get trips optionally filtered by status
