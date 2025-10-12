@@ -492,6 +492,21 @@ definitions:
       trip_id:
         type: integer
     type: object
+  models.TransactionSwagger:
+    properties:
+      amount:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      status:
+        type: string
+      type:
+        type: string
+      user_id:
+        type: integer
+    type: object
   models.TripSwagger:
     properties:
       amount:
@@ -1219,6 +1234,33 @@ paths:
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Confirm Top-Up
+      tags:
+      - Wallet
+  /transactions/history:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve user's top-up and withdraw history
+      parameters:
+      - description: Bearer Token
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of transactions
+          schema:
+            items:
+              $ref: '#/definitions/models.TransactionSwagger'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get Transaction History
       tags:
       - Wallet
   /trips/{id}/rating:

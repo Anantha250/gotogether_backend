@@ -1,6 +1,10 @@
 package models
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type TransactionType string
 
@@ -18,4 +22,13 @@ type Transaction struct {
 	Status    string          `json:"status"` // pending, success, failed
 	User      User            `gorm:"foreignKey:UserID"`
 	RelatedID *uint           `json:"related_id"` // เอาไว้อ้างอิง trip หรือ driver
+}
+
+type TransactionSwagger struct {
+    ID        uint      `json:"id"`
+    UserID    uint      `json:"user_id"`
+    Amount    int64     `json:"amount"`
+    Type      string    `json:"type"`
+    Status    string    `json:"status"`
+    CreatedAt time.Time `json:"created_at"`
 }

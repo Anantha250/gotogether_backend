@@ -991,6 +991,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/transactions/history": {
+            "get": {
+                "description": "Retrieve user's top-up and withdraw history",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "Get Transaction History",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bearer Token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of transactions",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TransactionSwagger"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/trips/book": {
             "post": {
                 "description": "Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.",
@@ -2610,6 +2651,29 @@ const docTemplate = `{
                 }
             }
         },
+        "models.TransactionSwagger": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "models.TripSwagger": {
             "type": "object",
             "properties": {
@@ -2737,6 +2801,8 @@ var SwaggerInfo = &swag.Spec{
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
+	LeftDelim:        "{{",
+	RightDelim:       "}}",
 }
 
 func init() {
