@@ -1241,12 +1241,6 @@ paths:
       consumes:
       - application/json
       description: Retrieve user's top-up and withdraw history
-      parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       produces:
       - application/json
       responses:

@@ -1004,15 +1004,6 @@ const docTemplate = `{
                     "Wallet"
                 ],
                 "summary": "Get Transaction History",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "List of transactions",
