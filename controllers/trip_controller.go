@@ -573,36 +573,34 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 	}
 }
 
-// GetLocationByID godoc
-// @Summary      Get location by ID
-// @Description  Retrieve location detail by its ID
+// GetLocationsByIDs godoc
+// @Summary      Get multiple locations by IDs
+// @Description  Retrieve multiple locations by comma-separated IDs
 // @Tags         Locations
 // @Accept       json
 // @Produce      json
-// @Param        id   path      int  true  "Location ID"
-// @Success      200  {object}  models.LocationSwagger  "Location details"
-// @Failure      404  {object}  map[string]interface{} "Location not found"
-// @Failure      500  {object}  map[string]interface{} "Internal server error"
-// @Router       /locations/{id} [get]
-func GetLocationByID(db *gorm.DB) fiber.Handler {
+// @Param        ids query string true "Comma-separated location IDs (e.g. 1,2,3)"
+// @Success      200 {array} models.LocationSwagger "List of locations"
+// @Failure      400 {object} map[string]interface{} "Invalid query"
+// @Failure      500 {object} map[string]interface{} "Internal server error"
+// @Router       /locations/list [get]
+func GetLocationsByIDs(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		idStr := c.Params("id")
-		locationID, err := strconv.Atoi(idStr)
-		if err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid location ID"})
+		idsParam := c.Query("ids")
+		if idsParam == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Missing ids parameter"})
 		}
 
-		var location models.Location
-		if err := db.First(&location, locationID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Location not found"})
-			}
+		idList := strings.Split(idsParam, ",")
+		var locations []models.Location
+		if err := db.Where("id IN ?", idList).Find(&locations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 		}
 
-		return c.JSON(location)
+		return c.JSON(locations)
 	}
 }
+
 
 
 
