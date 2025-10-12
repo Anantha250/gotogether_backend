@@ -525,7 +525,37 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
         }
 
         tripSwagger := MapTripToSwagger(trip)
-        return c.JSON(tripSwagger)
+        type reservationWithIDs struct {
+			models.ReservationSwagger
+			PickupLocationID  uint `json:"pickup_location_id"`
+			DropoffLocationID uint `json:"dropoff_location_id"`
+		}
+
+		reservations := make([]reservationWithIDs, len(trip.Reservations))
+		for i, r := range trip.Reservations {
+			reservations[i] = reservationWithIDs{
+				ReservationSwagger: tripSwagger.Reservations[i],
+				PickupLocationID:   r.PickupLocationID,
+				DropoffLocationID:  r.DropoffLocationID,
+			}
+		}
+
+		response := fiber.Map{
+			"id":                 tripSwagger.ID,
+			"driver":             tripSwagger.Driver,
+			"path":               tripSwagger.Path,
+			"driver_vehicle":     tripSwagger.DriverVehicle,
+			"amount":             tripSwagger.Amount,
+			"status":             tripSwagger.Status,
+			"car_type":           tripSwagger.CarType,
+			"capacity":           tripSwagger.Capacity,
+			"distance_km":        tripSwagger.DistanceKm,
+			"duration_sec":       tripSwagger.DurationSec,
+			"scheduled_start_time": tripSwagger.ScheduledStartTime,
+			"reservations":       reservations,
+		}
+
+		return c.JSON(response)
     }
 }
 
