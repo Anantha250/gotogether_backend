@@ -363,7 +363,6 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 // @Tags         Driver
 // @Accept       json
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        body body LinkBankAccountRequest true "Bank account details"
 // @Success      200 {object} map[string]string "Bank account linked successfully"
 // @Failure      400 {object} map[string]string "Invalid input"

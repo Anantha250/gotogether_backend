@@ -933,11 +933,6 @@ paths:
       - application/json
       description: Allows driver to link or update their bank account information
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Bank account details
         in: body
         name: body

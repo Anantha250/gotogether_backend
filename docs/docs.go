@@ -508,13 +508,6 @@ const docTemplate = `{
                 "summary": "Link Bank Account",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
                         "description": "Bank account details",
                         "name": "body",
                         "in": "body",
