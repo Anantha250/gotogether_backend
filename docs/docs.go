@@ -2801,8 +2801,6 @@ var SwaggerInfo = &swag.Spec{
 	Description:      "This is the API for a ride-sharing application.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
-	LeftDelim:        "{{",
-	RightDelim:       "}}",
 }
 
 func init() {
