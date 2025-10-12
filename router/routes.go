@@ -55,7 +55,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
-	app.Post("/transactions/history", Middleware.JWT_Handler(), Controller.GetTransactionHistory(db))
+	app.Get("/transactions/history", Middleware.JWT_Handler(), Controller.GetTransactionHistory(db))
 
 	// app.Post("/pay/escrow", Middleware.JWT_Handler(), Controller.PayToEscrow(db))
 
