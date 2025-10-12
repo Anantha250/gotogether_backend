@@ -720,6 +720,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/locations/{id}": {
+            "get": {
+                "description": "Retrieve location detail by its ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Get location by ID",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Location ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Location details",
+                        "schema": {
+                            "$ref": "#/definitions/models.LocationSwagger"
+                        }
+                    },
+                    "404": {
+                        "description": "Location not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/reports": {
             "post": {
                 "description": "Allows an authenticated user to submit a report, optionally linking it to a trip.",
@@ -1545,7 +1591,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Trip details",
                         "schema": {
-                            "$ref": "#/definitions/models.TripSwagger"
+                            "$ref": "#/definitions/controllers.TripDetailResponse"
                         }
                     },
                     "400": {
@@ -2159,6 +2205,97 @@ const docTemplate = `{
                 },
                 "vehicle_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "controllers.TripDetailResponse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "capacity": {
+                    "type": "integer"
+                },
+                "car_type": {
+                    "type": "string"
+                },
+                "distance_km": {
+                    "type": "number"
+                },
+                "driver": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "driver_vehicle": {
+                    "$ref": "#/definitions/models.DriverVehicleSwagger"
+                },
+                "duration_sec": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "path": {
+                    "$ref": "#/definitions/models.PathSwagger"
+                },
+                "reservations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "amount": {
+                                "type": "number"
+                            },
+                            "boarding_time": {
+                                "type": "string"
+                            },
+                            "daily_package_id": {
+                                "type": "integer"
+                            },
+                            "dropoff_location": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            },
+                            "dropoff_location_id": {
+                                "type": "integer"
+                            },
+                            "dropoff_time": {
+                                "type": "string"
+                            },
+                            "escrow_status": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "integer"
+                            },
+                            "passenger": {
+                                "$ref": "#/definitions/models.UserSwagger"
+                            },
+                            "passenger_id": {
+                                "type": "integer"
+                            },
+                            "pickup_location": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            },
+                            "pickup_location_id": {
+                                "type": "integer"
+                            },
+                            "seats": {
+                                "type": "integer"
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "trip_id": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                },
+                "scheduled_start_time": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },

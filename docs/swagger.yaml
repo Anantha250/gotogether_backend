@@ -228,6 +228,66 @@ definitions:
     - scheduled_start_time
     - vehicle_id
     type: object
+  controllers.TripDetailResponse:
+    properties:
+      amount:
+        type: number
+      capacity:
+        type: integer
+      car_type:
+        type: string
+      distance_km:
+        type: number
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      driver_vehicle:
+        $ref: '#/definitions/models.DriverVehicleSwagger'
+      duration_sec:
+        type: integer
+      id:
+        type: integer
+      path:
+        $ref: '#/definitions/models.PathSwagger'
+      reservations:
+        items:
+          properties:
+            amount:
+              type: number
+            boarding_time:
+              type: string
+            daily_package_id:
+              type: integer
+            dropoff_location:
+              $ref: '#/definitions/models.LocationSwagger'
+            dropoff_location_id:
+              type: integer
+            dropoff_time:
+              type: string
+            escrow_status:
+              type: string
+            id:
+              type: integer
+            passenger:
+              $ref: '#/definitions/models.UserSwagger'
+            passenger_id:
+              type: integer
+            pickup_location:
+              $ref: '#/definitions/models.LocationSwagger'
+            pickup_location_id:
+              type: integer
+            seats:
+              type: integer
+            status:
+              type: string
+            trip_id:
+              type: integer
+          type: object
+        type: array
+      scheduled_start_time:
+        type: string
+      status:
+        type: string
+    type: object
   controllers.TripStatusDetail:
     properties:
       driver_id:
@@ -981,6 +1041,37 @@ paths:
       summary: Get all locations
       tags:
       - Location
+  /locations/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve location detail by its ID
+      parameters:
+      - description: Location ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Location details
+          schema:
+            $ref: '#/definitions/models.LocationSwagger'
+        "404":
+          description: Location not found
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get location by ID
+      tags:
+      - Locations
   /reports:
     post:
       consumes:
@@ -1558,7 +1649,7 @@ paths:
         "200":
           description: Trip details
           schema:
-            $ref: '#/definitions/models.TripSwagger'
+            $ref: '#/definitions/controllers.TripDetailResponse'
         "400":
           description: Invalid trip ID
           schema:

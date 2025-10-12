@@ -580,7 +580,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 // @Accept       json
 // @Produce      json
 // @Param        id   path      int  true  "Location ID"
-// @Success      200  {object}  models.Location  "Location details"
+// @Success      200  {object}  models.LocationSwagger  "Location details"
 // @Failure      404  {object}  map[string]interface{} "Location not found"
 // @Failure      500  {object}  map[string]interface{} "Internal server error"
 // @Router       /locations/{id} [get]
