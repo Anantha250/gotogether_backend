@@ -184,12 +184,22 @@ func Withdraw(db *gorm.DB) fiber.Handler {
 // @Success      200 {array} models.TransactionSwagger "List of transactions"
 // @Failure      401 {object} ErrorResponse
 // @Router       /transactions/history [get]
+// @Summary      Get Transaction History
+// @Description  Retrieve user's wallet transaction history
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Param        Authorization header string true "Bearer Token"
+// @Success      200 {array} models.TransactionSwagger "Transaction history"
+// @Failure      401 {object} ErrorResponse
+// @Router       /wallet/transactions/history [get]
 func GetTransactionHistory(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
 
 		var transactions []models.Transaction
-		if err := db.Where("user_id = ?", userID).
+		if err := db.
+			Where("user_id = ?", userID).
 			Order("created_at desc").
 			Find(&transactions).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
@@ -197,7 +207,20 @@ func GetTransactionHistory(db *gorm.DB) fiber.Handler {
 			})
 		}
 
-		return c.JSON(transactions)
+		history := make([]models.TransactionSwagger, len(transactions))
+		for i, tx := range transactions {
+			history[i] = models.TransactionSwagger{
+				ID:        tx.ID,
+				UserID:    tx.UserID,
+				Amount:    tx.Amount,
+				Type:      string(tx.Type),
+				Status:    tx.Status,
+				CreatedAt: tx.CreatedAt,
+			}
+		}
+
+		return c.JSON(history)
 	}
 }
+
 
