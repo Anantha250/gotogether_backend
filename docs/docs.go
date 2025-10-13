@@ -493,6 +493,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/driver/linkbank": {
+            "post": {
+                "description": "Allows driver to link or update their bank account information",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Link Bank Account",
+                "parameters": [
+                    {
+                        "description": "Bank account details",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.LinkBankAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Bank account linked successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Driver not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/driver/vehicles": {
             "get": {
                 "description": "Retrieves all active vehicles associated with the currently authenticated driver",
@@ -993,20 +1048,32 @@ const docTemplate = `{
         },
         "/transactions/history": {
             "get": {
-                "description": "Retrieve user's top-up and withdraw history",
+                "description": "Retrieve user's top-up and withdraw history\nRetrieve user's wallet transaction history",
                 "consumes": [
+                    "application/json",
                     "application/json"
                 ],
                 "produces": [
+                    "application/json",
                     "application/json"
                 ],
                 "tags": [
+                    "Wallet",
                     "Wallet"
                 ],
                 "summary": "Get Transaction History",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bearer Token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "List of transactions",
+                        "description": "Transaction history",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -1854,6 +1921,50 @@ const docTemplate = `{
                 }
             }
         },
+        "/wallet/transactions/history": {
+            "get": {
+                "description": "Retrieve user's top-up and withdraw history\nRetrieve user's wallet transaction history",
+                "consumes": [
+                    "application/json",
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json",
+                    "application/json"
+                ],
+                "tags": [
+                    "Wallet",
+                    "Wallet"
+                ],
+                "summary": "Get Transaction History",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bearer Token",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Transaction history",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TransactionSwagger"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/withdraw": {
             "post": {
                 "description": "Withdraw amount for drivers",
@@ -2172,6 +2283,32 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.LinkBankAccountRequest": {
+            "type": "object",
+            "required": [
+                "bank_account_name",
+                "bank_account_number",
+                "bank_name"
+            ],
+            "properties": {
+                "bank_account_name": {
+                    "type": "string",
+                    "example": "Anantachai Jarnjuea"
+                },
+                "bank_account_number": {
+                    "type": "string",
+                    "example": "1234567890"
+                },
+                "bank_code": {
+                    "type": "string",
+                    "example": "014"
+                },
+                "bank_name": {
+                    "type": "string",
+                    "example": "SCB"
+                }
+            }
+        },
         "controllers.LocationConfirmationByIDRequest": {
             "type": "object",
             "properties": {
@@ -2400,6 +2537,18 @@ const docTemplate = `{
         "models.DriverSwagger": {
             "type": "object",
             "properties": {
+                "bank_account_name": {
+                    "type": "string"
+                },
+                "bank_account_number": {
+                    "type": "string"
+                },
+                "bank_code": {
+                    "type": "string"
+                },
+                "bank_name": {
+                    "type": "string"
+                },
                 "driving_license": {
                     "type": "string"
                 },

@@ -5,6 +5,7 @@ import (
 	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
 	"errors"
+	"regexp"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -32,6 +33,13 @@ type ApplyDriverResponse struct {
 	Message string        `json:"message"`
 	Role    string        `json:"role"`
 	Driver  models.DriverSwagger `json:"driver"`
+}
+
+type LinkBankAccountRequest struct {
+	BankAccountName   string `json:"bank_account_name" validate:"required" example:"Anantachai Jarnjuea"`
+	BankAccountNumber string `json:"bank_account_number" validate:"required" example:"1234567890"`
+	BankName          string `json:"bank_name" validate:"required" example:"SCB"`
+	BankCode          string `json:"bank_code" example:"014"`
 }
 
 // ApplyDriver godoc
@@ -347,6 +355,73 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 		return c.JSON(fiber.Map{
 			"message": "Driver trip history fetched successfully",
 			"trips":   response,
+		})
+	}
+}
+
+// @Summary      Link Bank Account
+// @Description  Allows driver to link or update their single bank account information
+// @Tags         Driver
+// @Accept       json
+// @Produce      json
+// @Param        body body LinkBankAccountRequest true "Bank account details"
+// @Success      200 {object} map[string]string "Bank account linked successfully"
+// @Failure      400 {object} map[string]string "Invalid input"
+// @Failure      403 {object} map[string]string "Only drivers can link bank accounts"
+// @Failure      404 {object} map[string]string "Driver not found"
+// @Router       /driver/linkbank [post]
+func LinkBankAccount(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var req LinkBankAccountRequest
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
+		}
+
+		var user models.User
+		if err := db.First(&user, userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "User not found"})
+		}
+		if user.Role != models.RoleDriver {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Only drivers can link bank accounts"})
+		}
+
+		var driver models.Driver
+		if err := db.Where("user_id = ?", userID).First(&driver).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver not found"})
+		}
+
+		if !regexp.MustCompile(`^[0-9]{10,12}$`).MatchString(req.BankAccountNumber) {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Bank account number must be 10–12 digits"})
+		}
+
+		if driver.BankAccountNumber == req.BankAccountNumber {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "This account is already linked",
+			})
+		}
+
+		var existing models.Driver
+		if err := db.Where("bank_account_number = ? AND id != ?", req.BankAccountNumber, driver.ID).First(&existing).Error; err == nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "This bank account number is already linked to another driver",
+			})
+		}
+
+		driver.BankAccountName = req.BankAccountName
+		driver.BankAccountNumber = req.BankAccountNumber
+		driver.BankName = req.BankName
+		driver.BankCode = req.BankCode
+
+		if err := db.Save(&driver).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to link bank account"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message":        "Bank account linked successfully",
+			"bank_name":      driver.BankName,
+			"account_number": driver.BankAccountNumber,
 		})
 	}
 }
