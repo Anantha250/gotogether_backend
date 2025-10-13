@@ -1,8 +1,10 @@
 package controllers
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"Softdev_Backend/dto"
@@ -38,7 +40,7 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		return c.Status(400).JSON(ErrorResponse{Message: "All fields are required"})
 	}
 
-	if len(req.Email) != 20 || req.Email[8:] != "@kmitl.ac.th" {
+	if !strings.HasSuffix(req.Email, "@kmitl.ac.th") {
 		return c.Status(400).JSON(ErrorResponse{Message: "Email invalid, must be KMITL email"})
 	}
 
@@ -46,26 +48,36 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		return c.Status(400).JSON(ErrorResponse{Message: "Passwords do not match"})
 	}
 
-	// Here you can add the user to your database
-	err := CreateUser(db, &models.User{
-		Email:    req.Email,
-		Password: req.Password,
-		Name:     req.Name,
-		Role:     models.RoleUser,
-		Phone:   req.Phone,
-		Birthdate: req.Birthdate,
-		Gender: req.Gender,
-	})
+	if len(req.Password) < 6 {
+		return c.Status(400).JSON(ErrorResponse{Message: "Password must be at least 6 characters"})
+	}
 
+	if len(req.Phone) < 10 {
+		return c.Status(400).JSON(ErrorResponse{Message: "Phone number must be at least 10 digits"})
+	}
+
+	err := CreateUser(db, &models.User{
+		Email:     req.Email,
+		Password:  req.Password,
+		Name:      req.Name,
+		Role:      models.RoleUser,
+		Phone:     req.Phone,
+		Birthdate: req.Birthdate,
+		Gender:    req.Gender,
+	})
+	
 	if err != nil {
-		if err == gorm.ErrDuplicatedKey {
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			return c.Status(409).JSON(ErrorResponse{Message: "Email already exists"})
 		}
 		return c.Status(500).JSON(ErrorResponse{Message: err.Error()})
 	}
 
-	return c.Status(201).JSON(fiber.Map{"message": "User registered successfully"})
+	return c.Status(201).JSON(fiber.Map{
+		"message": "User registered successfully",
+	})
 }
+
 
 // @Summary      Login User
 // @Description  Authenticate user and return JWT token
