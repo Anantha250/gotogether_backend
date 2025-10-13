@@ -2415,6 +2415,9 @@
                 "trip_id": {
                     "type": "integer"
                 },
+                "trip_type": {
+                    "type": "string"
+                },
                 "vehicle": {
                     "$ref": "#/definitions/models.DriverVehicleSwagger"
                 }
@@ -2569,6 +2572,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trip_type": {
                     "type": "string"
                 }
             }
@@ -2818,16 +2824,25 @@
         "models.RegisterRequest": {
             "type": "object",
             "properties": {
+                "birthdate": {
+                    "type": "string"
+                },
                 "confirm_password": {
                     "type": "string"
                 },
                 "email": {
                     "type": "string"
                 },
+                "gender": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
                 "password": {
+                    "type": "string"
+                },
+                "phone": {
                     "type": "string"
                 }
             }
@@ -2959,6 +2974,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trip_type": {
                     "type": "string"
                 }
             }

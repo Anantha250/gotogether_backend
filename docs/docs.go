@@ -2421,6 +2421,9 @@ const docTemplate = `{
                 "trip_id": {
                     "type": "integer"
                 },
+                "trip_type": {
+                    "type": "string"
+                },
                 "vehicle": {
                     "$ref": "#/definitions/models.DriverVehicleSwagger"
                 }
@@ -2575,6 +2578,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trip_type": {
                     "type": "string"
                 }
             }
@@ -2824,16 +2830,25 @@ const docTemplate = `{
         "models.RegisterRequest": {
             "type": "object",
             "properties": {
+                "birthdate": {
+                    "type": "string"
+                },
                 "confirm_password": {
                     "type": "string"
                 },
                 "email": {
                     "type": "string"
                 },
+                "gender": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 },
                 "password": {
+                    "type": "string"
+                },
+                "phone": {
                     "type": "string"
                 }
             }
@@ -2965,6 +2980,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trip_type": {
                     "type": "string"
                 }
             }
