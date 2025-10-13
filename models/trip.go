@@ -32,6 +32,8 @@ type Trip struct {
 	ScheduledStartTime time.Time `json:"scheduled_start_time"`
 
     Reservations []Reservation `gorm:"foreignKey:TripID"`
+
+	TripType string `json:"trip_type" gorm:"default:'normal'"`
 }
 
 type TripSwagger struct {
@@ -48,6 +50,7 @@ type TripSwagger struct {
 	DurationSec        int                      `json:"duration_sec"`
 	ScheduledStartTime time.Time                `json:"scheduled_start_time"`
 	Reservations       []ReservationSwagger     `json:"reservations,omitempty"`
+	TripType           string                   `json:"trip_type"`
 }
 
 type FindAndJoinTrip struct {

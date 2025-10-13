@@ -419,6 +419,7 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 		DistanceKm:         trip.DistanceKm,
 		DurationSec:        trip.DurationSec,
 		ScheduledStartTime: trip.ScheduledStartTime,
+		TripType:           trip.TripType,
 		Reservations:       mapReservationsToSwagger(trip.Reservations),
 	}
 }
