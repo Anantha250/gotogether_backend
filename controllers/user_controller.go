@@ -56,6 +56,11 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		return c.Status(400).JSON(ErrorResponse{Message: "Phone number must be at least 10 digits"})
 	}
 
+	if _, err := time.Parse("2006-01-02", req.Birthdate); err != nil {
+		return c.Status(400).JSON(ErrorResponse{Message: "Invalid birthdate format, must be YYYY-MM-DD"})
+	}
+
+
 	err := CreateUser(db, &models.User{
 		Email:     req.Email,
 		Password:  req.Password,
