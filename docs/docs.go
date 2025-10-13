@@ -977,13 +977,6 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
                         "description": "Filter by reservation status (e.g. confirmed, completed, cancelled)",
                         "name": "status",
                         "in": "query"

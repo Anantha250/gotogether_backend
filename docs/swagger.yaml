@@ -1281,11 +1281,6 @@ paths:
       description: Retrieve all reservations related to the logged-in user (as passenger
         or driver)
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Filter by reservation status (e.g. confirmed, completed, cancelled)
         in: query
         name: status

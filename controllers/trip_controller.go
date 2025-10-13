@@ -673,7 +673,6 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 // @Tags         Reservations
 // @Accept       json
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        status query string false "Filter by reservation status (e.g. confirmed, completed, cancelled)"
 // @Success      200 {array} MyReservationResponse "List of user reservations"
 // @Failure      401 {object} map[string]string "Unauthorized"
