@@ -81,7 +81,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/driver/linkbank", Middleware.JWT_Handler(), Controller.LinkBankAccount(db))
 
-	app.Delete("/driver/vehicles/{id}", Middleware.JWT_Handler(), Controller.DeleteVehicle(db))
+	app.Delete("/driver/vehicles/:id", Middleware.JWT_Handler(), Controller.DeleteVehicle(db))
 
 	app.Get("/locations", Controller.GetAllLocations(db))
 
