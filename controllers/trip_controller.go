@@ -677,7 +677,7 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 // @Success      200 {array} MyReservationResponse "List of user reservations"
 // @Failure      401 {object} map[string]string "Unauthorized"
 // @Failure      500 {object} map[string]string "Internal server error"
-// @Router       /reservations/my [get]
+// @Router       /reservations/history [get]
 func GetMyReservations(db *gorm.DB) fiber.Handler {
     return func(c *fiber.Ctx) error {
         userID := c.Locals("user_id").(uint)

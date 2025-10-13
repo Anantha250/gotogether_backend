@@ -1274,7 +1274,7 @@ paths:
       summary: Confirm passenger boarding time
       tags:
       - Trips
-  /reservations/my:
+  /reservations/history:
     get:
       consumes:
       - application/json

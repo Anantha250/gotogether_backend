@@ -961,7 +961,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/reservations/my": {
+        "/reservations/history": {
             "get": {
                 "description": "Retrieve all reservations related to the logged-in user (as passenger or driver)",
                 "consumes": [
