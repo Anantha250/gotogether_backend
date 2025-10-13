@@ -1049,6 +1049,55 @@ paths:
       summary: Get all vehicles of the current driver
       tags:
       - Driver
+  /driver/vehicles/{id}:
+    delete:
+      description: Allows the current driver to delete one of their registered vehicles
+      parameters:
+      - description: Vehicle ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: Vehicle deleted successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid vehicle ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: You can only delete your own vehicle
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Vehicle not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete a vehicle from the driver profile
+      tags:
+      - Driver
   /instant-trips:
     post:
       consumes:

@@ -214,11 +214,16 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		}
 		
 		var existingVehicle models.DriverVehicle
-		if err := db.Where("driver_id = ? AND license_plate = ?", driver.ID, licensePlate).First(&existingVehicle).Error; err == nil {
+		err = db.Where("driver_id = ? AND LOWER(license_plate) = LOWER(?)", driver.ID, licensePlate).
+			First(&existingVehicle).Error
+
+		if err == nil {
 			return c.Status(400).JSON(fiber.Map{"error": "This license plate is already added"})
-		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return c.Status(500).JSON(fiber.Map{"error": "Failed to check existing vehicles"})
 		}
+
 		
 		ext := strings.ToLower(filepath.Ext(file.Filename))
 		if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
@@ -304,6 +309,55 @@ func GetMyVehicles(db *gorm.DB) fiber.Handler {
 		return c.JSON(result)
 	}
 }
+
+// DeleteVehicle godoc
+// @Summary      Delete a vehicle from the driver profile
+// @Description  Allows the current driver to delete one of their registered vehicles
+// @Tags         Driver
+// @Param        id path int true "Vehicle ID"
+// @Success      200 {object} map[string]string "Vehicle deleted successfully"
+// @Failure      400 {object} map[string]string "Invalid vehicle ID"
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      403 {object} map[string]string "You can only delete your own vehicle"
+// @Failure      404 {object} map[string]string "Vehicle not found"
+// @Failure      500 {object} map[string]string "Internal server error"
+// @Router       /driver/vehicles/{id} [delete]
+func DeleteVehicle(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+		vehicleID, err := c.ParamsInt("id")
+		if err != nil || vehicleID <= 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid vehicle ID"})
+		}
+
+		var driver models.Driver
+		if err := db.First(&driver, "user_id = ?", userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver profile not found"})
+		}
+
+		var vehicle models.DriverVehicle
+		if err := db.First(&vehicle, vehicleID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Vehicle not found"})
+		}
+
+		if vehicle.DriverID != driver.ID {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "You can only delete your own vehicle"})
+		}
+
+		if vehicle.DrivingLicensePath != "" {
+			_ = os.Remove(vehicle.DrivingLicensePath)
+		}
+
+		if err := db.Delete(&vehicle).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to delete vehicle"})
+		}
+
+		return c.JSON(fiber.Map{
+			"message": fmt.Sprintf("Vehicle ID %d deleted successfully", vehicleID),
+		})
+	}
+}
+
 
 
 
