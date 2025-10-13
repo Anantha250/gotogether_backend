@@ -121,6 +121,7 @@ type TripDetailResponse struct {
 		PickupLocationID  uint `json:"pickup_location_id"`
 		DropoffLocationID uint `json:"dropoff_location_id"`
 	} `json:"reservations"`
+	TripType           string                   `json:"trip_type"`
 }
 
 type MyReservationResponse struct {
@@ -139,6 +140,7 @@ type MyReservationResponse struct {
     Vehicle            *models.DriverVehicleSwagger `json:"vehicle,omitempty"`
     PickupLocation     *models.LocationSwagger     `json:"pickup_location,omitempty"`
     DropoffLocation    *models.LocationSwagger     `json:"dropoff_location,omitempty"`
+	TripType           string                      `json:"trip_type"`
 }
 
 
@@ -574,6 +576,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			DistanceKm:         tripSwagger.DistanceKm,
 			DurationSec:        tripSwagger.DurationSec,
 			ScheduledStartTime: tripSwagger.ScheduledStartTime,
+			TripType:          tripSwagger.TripType,
 		}
 
 		for i, r := range trip.Reservations {
@@ -717,6 +720,7 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
                 ScheduledStartTime: &r.Trip.ScheduledStartTime,
                 PickupLocationID:   r.PickupLocationID,
                 DropoffLocationID:  r.DropoffLocationID,
+				TripType:           r.Trip.TripType,
             }
 
             if r.Passenger.ID != 0 {
