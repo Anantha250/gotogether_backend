@@ -648,6 +648,22 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 	}
 }
 
+func GetReservationsByTripID(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		tripIDStr := c.Params("id")
+		tripID, err := strconv.Atoi(tripIDStr)
+		if err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
+		}
+		var reservations []models.Reservation
+		if err := db.Preload("Passenger").Preload("DropoffLocation").Where("trip_id = ?", tripID).Find(&reservations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
+		}
+
+		return c.JSON(reservations)
+	}
+}
+
 // @Summary      Estimate Trip Price
 // @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.
 // @Tags         Trips

@@ -51,4 +51,3 @@ type ReservationSwagger struct {
     BoardingTime       *time.Time      `json:"boarding_time,omitempty"`
     DropoffTime        *time.Time      `json:"dropoff_time,omitempty"`
 }
-

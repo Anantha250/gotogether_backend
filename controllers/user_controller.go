@@ -141,6 +141,8 @@ func Profile(c *fiber.Ctx, db *gorm.DB) error {
 		"balance":         selected_user.Balance,
 		"role":            selected_user.Role,
 		"profile_picture": selected_user.ProfilePicture,
+		"gender": 	   selected_user.Gender,
+		"phone": 	   selected_user.Phone,
 	})
 }
 
