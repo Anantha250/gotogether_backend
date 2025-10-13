@@ -1,5 +1,14 @@
 basePath: /
 definitions:
+  controllers.ApplyDriverResponse:
+    properties:
+      driver:
+        $ref: '#/definitions/models.DriverSwagger'
+      message:
+        type: string
+      role:
+        type: string
+    type: object
   controllers.CancelTripResponse:
     properties:
       message:
@@ -324,6 +333,27 @@ definitions:
         type: string
       score:
         type: integer
+    type: object
+  models.DriverSwagger:
+    properties:
+      bank_account_name:
+        type: string
+      bank_account_number:
+        type: string
+      bank_code:
+        type: string
+      bank_name:
+        type: string
+      driving_license_url:
+        type: string
+      id:
+        type: integer
+      user_id:
+        type: integer
+      vehicles:
+        items:
+          $ref: '#/definitions/models.DriverVehicleSwagger'
+        type: array
     type: object
   models.DriverVehicleSwagger:
     properties:
@@ -760,6 +790,75 @@ paths:
       summary: Ban a user
       tags:
       - Admin
+  /apply-driver:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Create a driver profile with driving license image and register
+        a vehicle
+      parameters:
+      - description: Driving License Image
+        in: formData
+        name: driving_license
+        required: true
+        type: file
+      - description: Vehicle Type (motorcycle, car, suv)
+        in: formData
+        name: vehicle_type
+        required: true
+        type: string
+      - description: Vehicle License Plate
+        in: formData
+        name: license_plate
+        required: true
+        type: string
+      - description: Vehicle Model
+        in: formData
+        name: model_vehicle
+        required: true
+        type: string
+      - description: Number of seats
+        in: formData
+        name: seats
+        type: integer
+      - description: Vehicle description
+        in: formData
+        name: description
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Driver application successful
+          schema:
+            $ref: '#/definitions/controllers.ApplyDriverResponse'
+        "400":
+          description: Invalid request or missing fields
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: User is already a driver
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Apply to become a driver
+      tags:
+      - Driver
   /driver/addVehicle:
     post:
       consumes:
