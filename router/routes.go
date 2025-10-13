@@ -85,7 +85,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Get("/locations/list", Controller.GetLocationsByIDs(db))
 
-	app.Get("/driver/vehicles", Middleware.JWT_Handler(), Controller.GetVehiclesByDriverID(db))
+	app.Get("/driver/vehicles", Middleware.JWT_Handler(), Controller.GetMyVehicles(db))
 
 	trip := app.Group("/trips", Middleware.JWT_Handler())
 	{
