@@ -5,6 +5,9 @@ type RegisterRequest struct {
 	Email           string `json:"email"`
 	Password        string `json:"password"`
 	ConfirmPassword string `json:"confirm_password"`
+	Phone           string `json:"phone"`
+	Birthdate       string `json:"birthdate"`
+	Gender          string `json:"gender"`
 }
 
 type LoginRequest struct {

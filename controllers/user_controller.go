@@ -52,6 +52,9 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		Password: req.Password,
 		Name:     req.Name,
 		Role:     models.RoleUser,
+		Phone:   req.Phone,
+		Birthdate: req.Birthdate,
+		Gender: req.Gender,
 	})
 
 	if err != nil {
