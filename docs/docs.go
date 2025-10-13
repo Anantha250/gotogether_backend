@@ -2829,6 +2829,9 @@ const docTemplate = `{
         },
         "models.RegisterRequest": {
             "type": "object",
+            "required": [
+                "birthdate"
+            ],
             "properties": {
                 "birthdate": {
                     "type": "string"
@@ -2840,7 +2843,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "gender": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "male",
+                        "female",
+                        "other"
+                    ]
                 },
                 "name": {
                     "type": "string"
