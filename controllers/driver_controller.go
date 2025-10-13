@@ -395,7 +395,7 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 			Preload("DriverVehicle").
 			Preload("Path").
 			Preload("Reservations").
-			Where("driver_id = ?", userID).
+			Where("driver_id = ? AND status IN ?", userID, []string{"completed", "cancelled"}).
 			Order("created_at desc").
 			Find(&trips).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch driver trip history"})

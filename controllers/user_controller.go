@@ -212,7 +212,7 @@ func GetUserByID(db *gorm.DB, id uint) (*models.User, error) {
 // @Failure      400 {object} map[string]string "Invalid request or detail is required"
 // @Failure      401 {object} map[string]string "Unauthorized"
 // @Failure      500 {object} map[string]string "Could not submit report"
-// @Router       /reports [post]
+// @Router       /report [post]
 func Report(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
@@ -403,18 +403,8 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 		if err := db.
 			Preload("Trip.Path").
 			Preload("Trip.Driver").
-			Preload("Trip.DriverVehicles").
-			Where("passenger_id = ?", userID).
-			Order("created_at desc").
-			Find(&reservations).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
-		}
-
-		if err := db.
-			Preload("Trip.Path").
-			Preload("Trip.Driver").
-			Preload("Trip.DriverVehicles").
-			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}). // <-- เพิ่ม filter
+			Preload("Trip.DriverVehicle").
+			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}).
 			Order("created_at desc").
 			Find(&reservations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
