@@ -212,7 +212,14 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		if err != nil {
 			return c.Status(400).JSON(fiber.Map{"error": "Driving license image is required"})
 		}
-
+		
+		var existingVehicle models.DriverVehicle
+		if err := db.Where("driver_id = ? AND license_plate = ?", driver.ID, licensePlate).First(&existingVehicle).Error; err == nil {
+			return c.Status(400).JSON(fiber.Map{"error": "This license plate is already added"})
+		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return c.Status(500).JSON(fiber.Map{"error": "Failed to check existing vehicles"})
+		}
+		
 		ext := strings.ToLower(filepath.Ext(file.Filename))
 		if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
 			return c.Status(400).JSON(fiber.Map{"error": "Invalid file type, only JPG/PNG allowed"})

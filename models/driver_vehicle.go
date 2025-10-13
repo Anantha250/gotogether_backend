@@ -13,7 +13,7 @@ type DriverVehicle struct {
 	IsActive     bool   `json:"is_active" gorm:"default:true"`
 	DrivingLicensePath string `json:"driving_license_url"`
 
-	Driver Driver `gorm:"foreignKey:DriverID"`
+	Driver *Driver `json:"driver,omitempty" gorm:"foreignKey:DriverID"`
 }
 
 type DriverVehicleSwagger struct {
