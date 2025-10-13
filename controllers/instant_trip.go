@@ -241,6 +241,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				Amount:             req.Price,
 				DistanceKm:         math.Round(distanceKm*100) / 100,
 				DurationSec:        durationSec,
+				TripType:          "instant",
 			}
 			if err := tx.Create(&resultingTrip).Error; err != nil {
 				return err
@@ -299,6 +300,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				"pickup_location_id":  pickupLocationID,
 				"dropoff_location_id": dropoffLocationID,
 			},
+			"trip_type": resultingTrip.TripType,
 		}
 
 		return c.Status(fiber.StatusOK).JSON(response)

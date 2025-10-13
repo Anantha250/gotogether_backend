@@ -495,7 +495,7 @@ const docTemplate = `{
         },
         "/driver/linkbank": {
             "post": {
-                "description": "Allows driver to link or update their bank account information",
+                "description": "Allows driver to link or update their single bank account information",
                 "consumes": [
                     "application/json"
                 ],
@@ -529,6 +529,15 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Invalid input",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Only drivers can link bank accounts",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -947,6 +956,58 @@ const docTemplate = `{
                         "description": "Failed to update boarding time",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/reservations/history": {
+            "get": {
+                "description": "Retrieve all reservations related to the logged-in user (as passenger or driver)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reservations"
+                ],
+                "summary": "Get User Reservations",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter by reservation status (e.g. confirmed, completed, cancelled)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of user reservations",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/controllers.MyReservationResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -2315,6 +2376,53 @@ const docTemplate = `{
                 "current_location_id": {
                     "type": "integer",
                     "example": 45
+                }
+            }
+        },
+        "controllers.MyReservationResponse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "driver": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "dropoff_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
+                },
+                "dropoff_location_id": {
+                    "type": "integer"
+                },
+                "escrow_status": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "passenger": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "pickup_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
+                },
+                "pickup_location_id": {
+                    "type": "integer"
+                },
+                "scheduled_start_time": {
+                    "type": "string"
+                },
+                "seats": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "trip_id": {
+                    "type": "integer"
+                },
+                "vehicle": {
+                    "$ref": "#/definitions/models.DriverVehicleSwagger"
                 }
             }
         },

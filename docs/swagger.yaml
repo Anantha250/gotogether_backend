@@ -206,6 +206,37 @@ definitions:
         example: 45
         type: integer
     type: object
+  controllers.MyReservationResponse:
+    properties:
+      amount:
+        type: number
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      dropoff_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      dropoff_location_id:
+        type: integer
+      escrow_status:
+        type: string
+      id:
+        type: integer
+      passenger:
+        $ref: '#/definitions/models.UserSwagger'
+      pickup_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      pickup_location_id:
+        type: integer
+      scheduled_start_time:
+        type: string
+      seats:
+        type: integer
+      status:
+        type: string
+      trip_id:
+        type: integer
+      vehicle:
+        $ref: '#/definitions/models.DriverVehicleSwagger'
+    type: object
   controllers.ReviewRequest:
     properties:
       comment:
@@ -931,7 +962,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Allows driver to link or update their bank account information
+      description: Allows driver to link or update their single bank account information
       parameters:
       - description: Bank account details
         in: body
@@ -950,6 +981,12 @@ paths:
             type: object
         "400":
           description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Only drivers can link bank accounts
           schema:
             additionalProperties:
               type: string
@@ -1237,6 +1274,41 @@ paths:
       summary: Confirm passenger boarding time
       tags:
       - Trips
+  /reservations/history:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve all reservations related to the logged-in user (as passenger
+        or driver)
+      parameters:
+      - description: Filter by reservation status (e.g. confirmed, completed, cancelled)
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of user reservations
+          schema:
+            items:
+              $ref: '#/definitions/controllers.MyReservationResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get User Reservations
+      tags:
+      - Reservations
   /topup:
     post:
       consumes:

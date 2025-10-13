@@ -121,7 +121,28 @@ type TripDetailResponse struct {
 		PickupLocationID  uint `json:"pickup_location_id"`
 		DropoffLocationID uint `json:"dropoff_location_id"`
 	} `json:"reservations"`
+	TripType           string                   `json:"trip_type"`
 }
+
+type MyReservationResponse struct {
+    ID                 uint                        `json:"id"`
+    TripID             uint                        `json:"trip_id"`
+    Status             string                      `json:"status"`
+    EscrowStatus       string                      `json:"escrow_status"`
+    Seats              int                         `json:"seats"`
+    Amount             float64                     `json:"amount"`
+    ScheduledStartTime *time.Time                  `json:"scheduled_start_time,omitempty"`
+    PickupLocationID   uint                        `json:"pickup_location_id"`
+    DropoffLocationID  uint                        `json:"dropoff_location_id"`
+
+    Passenger          *models.UserSwagger         `json:"passenger,omitempty"`
+    Driver             *models.UserSwagger         `json:"driver,omitempty"`
+    Vehicle            *models.DriverVehicleSwagger `json:"vehicle,omitempty"`
+    PickupLocation     *models.LocationSwagger     `json:"pickup_location,omitempty"`
+    DropoffLocation    *models.LocationSwagger     `json:"dropoff_location,omitempty"`
+	TripType           string                      `json:"trip_type"`
+}
+
 
 
 // CreateTrip godoc
@@ -400,6 +421,7 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 		DistanceKm:         trip.DistanceKm,
 		DurationSec:        trip.DurationSec,
 		ScheduledStartTime: trip.ScheduledStartTime,
+		TripType:           trip.TripType,
 		Reservations:       mapReservationsToSwagger(trip.Reservations),
 	}
 }
@@ -554,6 +576,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			DistanceKm:         tripSwagger.DistanceKm,
 			DurationSec:        tripSwagger.DurationSec,
 			ScheduledStartTime: tripSwagger.ScheduledStartTime,
+			TripType:          tripSwagger.TripType,
 		}
 
 		for i, r := range trip.Reservations {
@@ -663,6 +686,106 @@ func GetReservationsByTripID(db *gorm.DB) fiber.Handler {
 		return c.JSON(reservations)
 	}
 }
+
+
+// @Summary      Get User Reservations
+// @Description  Retrieve all reservations related to the logged-in user (as passenger or driver)
+// @Tags         Reservations
+// @Accept       json
+// @Produce      json
+// @Param        status query string false "Filter by reservation status (e.g. confirmed, completed, cancelled)"
+// @Success      200 {array} MyReservationResponse "List of user reservations"
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      500 {object} map[string]string "Internal server error"
+// @Router       /reservations/history [get]
+func GetMyReservations(db *gorm.DB) fiber.Handler {
+    return func(c *fiber.Ctx) error {
+        userID := c.Locals("user_id").(uint)
+        status := c.Query("status")
+
+        var reservations []models.Reservation
+
+        query := db.
+            Preload("Trip.Driver").
+            Preload("Trip.DriverVehicle").
+            Preload("PickupLocation").
+            Preload("DropoffLocation").
+            Preload("Passenger").
+            Joins("JOIN trips ON trips.id = reservations.trip_id").
+            Where("reservations.passenger_id = ? OR trips.driver_id = ?", userID, userID)
+
+        if status != "" {
+            query = query.Where("reservations.status = ?", status)
+        }
+
+        if err := query.Order("reservations.created_at DESC").Find(&reservations).Error; err != nil {
+            return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+                "error": "Failed to load reservations",
+            })
+        }
+
+        result := make([]MyReservationResponse, len(reservations))
+        for i, r := range reservations {
+            res := MyReservationResponse{
+                ID:                 r.ID,
+                TripID:             r.TripID,
+                Status:             r.Status,
+                EscrowStatus:       r.EscrowStatus,
+                Seats:              r.Seats,
+                Amount:             r.Amount,
+                ScheduledStartTime: &r.Trip.ScheduledStartTime,
+                PickupLocationID:   r.PickupLocationID,
+                DropoffLocationID:  r.DropoffLocationID,
+				TripType:           r.Trip.TripType,
+            }
+
+            if r.Passenger.ID != 0 {
+                res.Passenger = &models.UserSwagger{
+                    ID:    r.Passenger.ID,
+                    Name:  r.Passenger.Name,
+                    Email: r.Passenger.Email,
+                }
+            }
+
+            if r.Trip.Driver.ID != 0 {
+                res.Driver = &models.UserSwagger{
+                    ID:    r.Trip.Driver.ID,
+                    Name:  r.Trip.Driver.Name,
+                    Email: r.Trip.Driver.Email,
+                }
+            }
+
+            if r.Trip.DriverVehicle.ID != 0 {
+                res.Vehicle = &models.DriverVehicleSwagger{
+                    ID:           r.Trip.DriverVehicle.ID,
+                    VehicleType:  r.Trip.DriverVehicle.VehicleType,
+                    ModelVehicle: r.Trip.DriverVehicle.ModelVehicle,
+                    LicensePlate: r.Trip.DriverVehicle.LicensePlate,
+                    Seats:        r.Trip.DriverVehicle.Seats,
+                }
+            }
+
+            res.PickupLocation = &models.LocationSwagger{
+                ID:   r.PickupLocation.ID,
+                Name: r.PickupLocation.Name,
+                Lat:  r.PickupLocation.Lat,
+                Lng:  r.PickupLocation.Lng,
+            }
+            res.DropoffLocation = &models.LocationSwagger{
+                ID:   r.DropoffLocation.ID,
+                Name: r.DropoffLocation.Name,
+                Lat:  r.DropoffLocation.Lat,
+                Lng:  r.DropoffLocation.Lng,
+            }
+
+            result[i] = res
+        }
+
+        return c.JSON(result)
+    }
+}
+
+
 
 // @Summary      Estimate Trip Price
 // @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.
