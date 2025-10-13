@@ -68,6 +68,8 @@ func main() {
 	// Set up routes
 	app := Router.Route(db, cld, redisClient)
 
+	app.Static("/uploads", "./uploads")
+
 	c := cron.New()
 
     c.AddFunc("0 0 * * *", func() { 

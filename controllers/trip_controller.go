@@ -427,37 +427,6 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 }
 
 
-// GetVehiclesByDriverID godoc
-// @Summary      Get active vehicles of the logged-in driver
-// @Description  Retrieves all active vehicles associated with the currently authenticated driver
-// @Tags         Driver
-// @Produce      json
-// @Success      200  {array}   models.DriverVehicleSwagger  "List of active vehicles"
-// @Failure      401  {object}  ErrorResponse               "Unauthorized"
-// @Failure      404  {object}  ErrorResponse               "Driver profile not found"
-// @Failure      500  {object}  ErrorResponse               "Internal server error"
-// @Router       /driver/vehicles [get]
-func GetVehiclesByDriverID(db *gorm.DB) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		userID := c.Locals("user_id").(uint)
-		var driver models.Driver
-		if err := db.Preload("Vehicles", "is_active = ?", true).First(&driver, "user_id = ?", userID).Error; err != nil {
-			if err == gorm.ErrRecordNotFound {
-				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver profile not found"})
-			}
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error while retrieving vehicles"})
-		}
-
-		var vehiclesSwagger []*models.DriverVehicleSwagger
-		for _, v := range driver.Vehicles {
-			vehiclesSwagger = append(vehiclesSwagger, mapDriverVehicleToSwagger(&v))
-		}
-
-		return c.JSON(vehiclesSwagger)
-	}
-}
-
-
 // GetAllLocations godoc
 // @Summary      Get all locations
 // @Description  Retrieves a list of all available locations

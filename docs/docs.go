@@ -285,81 +285,11 @@ const docTemplate = `{
                 }
             }
         },
-        "/apply-driver": {
-            "post": {
-                "description": "Create a driver profile and register a vehicle for the user",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Driver"
-                ],
-                "summary": "Apply to become a driver",
-                "parameters": [
-                    {
-                        "description": "Driver Application Request",
-                        "name": "driver",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/controllers.DriverRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Driver application successful",
-                        "schema": {
-                            "$ref": "#/definitions/controllers.ApplyDriverResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request or missing fields",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "User not found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "User is already a driver",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/driver/addVehicle": {
             "post": {
-                "description": "Allows an existing driver to add a new vehicle (maximum 3 vehicles per driver)",
+                "description": "Add a new vehicle to driver profile and upload driving license image for that vehicle",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -367,53 +297,73 @@ const docTemplate = `{
                 "tags": [
                     "Driver"
                 ],
-                "summary": "Add a new vehicle to driver profile",
+                "summary": "Add a new vehicle (with license image)",
                 "parameters": [
                     {
-                        "description": "Vehicle information",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/controllers.AddVehicleRequest"
-                        }
+                        "type": "string",
+                        "description": "Vehicle type (motorcycle, car, suv)",
+                        "name": "vehicle_type",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Model name",
+                        "name": "model_vehicle",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "License plate",
+                        "name": "license_plate",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of seats",
+                        "name": "seats",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle description",
+                        "name": "description",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Driving license image",
+                        "name": "driving_license",
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "201": {
-                        "description": "New vehicle added successfully",
+                        "description": "Vehicle added successfully",
                         "schema": {
-                            "$ref": "#/definitions/models.DriverSwagger"
+                            "$ref": "#/definitions/models.DriverVehicleSwagger"
                         }
                     },
                     "400": {
                         "description": "Invalid input",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
-                        }
-                    },
-                    "403": {
-                        "description": "Vehicle limit reached",
-                        "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "404": {
-                        "description": "Driver profile not found",
+                        "description": "Driver not found",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
-                        }
-                    },
-                    "409": {
-                        "description": "License plate already exists",
-                        "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -559,17 +509,28 @@ const docTemplate = `{
         },
         "/driver/vehicles": {
             "get": {
-                "description": "Retrieves all active vehicles associated with the currently authenticated driver",
+                "description": "Retrieve all vehicles registered by the current driver. Can filter by vehicle type (e.g. car, motorcycle).",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Driver"
                 ],
-                "summary": "Get active vehicles of the logged-in driver",
+                "summary": "Get all vehicles of the current driver",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter by vehicle type (motorcycle, car, suv)",
+                        "name": "vehicle_type",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "List of active vehicles",
+                        "description": "List of vehicles",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -580,19 +541,28 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "404": {
-                        "description": "Driver profile not found",
+                        "description": "Driver not found",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -2087,53 +2057,6 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "controllers.AddVehicleRequest": {
-            "type": "object",
-            "required": [
-                "description",
-                "license_plate",
-                "model_vehicle",
-                "seats",
-                "vehicle_type"
-            ],
-            "properties": {
-                "description": {
-                    "type": "string"
-                },
-                "license_plate": {
-                    "type": "string"
-                },
-                "model_vehicle": {
-                    "type": "string"
-                },
-                "seats": {
-                    "type": "integer",
-                    "minimum": 1
-                },
-                "vehicle_type": {
-                    "type": "string",
-                    "enum": [
-                        "motorcycle",
-                        "car",
-                        "suv"
-                    ]
-                }
-            }
-        },
-        "controllers.ApplyDriverResponse": {
-            "type": "object",
-            "properties": {
-                "driver": {
-                    "$ref": "#/definitions/models.DriverSwagger"
-                },
-                "message": {
-                    "type": "string"
-                },
-                "role": {
-                    "type": "string"
-                }
-            }
-        },
         "controllers.CancelTripResponse": {
             "type": "object",
             "properties": {
@@ -2228,42 +2151,6 @@ const docTemplate = `{
                         "reject"
                     ],
                     "example": "confirm"
-                }
-            }
-        },
-        "controllers.DriverRequest": {
-            "type": "object",
-            "required": [
-                "description",
-                "license_plate",
-                "model_vehicle",
-                "seats",
-                "vehicle_type"
-            ],
-            "properties": {
-                "description": {
-                    "type": "string"
-                },
-                "driving_license": {
-                    "type": "string"
-                },
-                "license_plate": {
-                    "type": "string"
-                },
-                "model_vehicle": {
-                    "type": "string"
-                },
-                "seats": {
-                    "type": "integer",
-                    "minimum": 1
-                },
-                "vehicle_type": {
-                    "type": "string",
-                    "enum": [
-                        "motorcycle",
-                        "car",
-                        "suv"
-                    ]
                 }
             }
         },
@@ -2648,38 +2535,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.DriverSwagger": {
-            "type": "object",
-            "properties": {
-                "bank_account_name": {
-                    "type": "string"
-                },
-                "bank_account_number": {
-                    "type": "string"
-                },
-                "bank_code": {
-                    "type": "string"
-                },
-                "bank_name": {
-                    "type": "string"
-                },
-                "driving_license": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "user_id": {
-                    "type": "integer"
-                },
-                "vehicles": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.DriverVehicleSwagger"
-                    }
-                }
-            }
-        },
         "models.DriverVehicleSwagger": {
             "type": "object",
             "properties": {
@@ -2691,6 +2546,9 @@ const docTemplate = `{
                 },
                 "driver_id": {
                     "type": "integer"
+                },
+                "driving_license_url": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "integer"

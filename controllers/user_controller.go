@@ -60,6 +60,9 @@ func Register(c *fiber.Ctx, db *gorm.DB) error {
 		return c.Status(400).JSON(ErrorResponse{Message: "Invalid birthdate format, must be YYYY-MM-DD"})
 	}
 
+	if req.Gender != "male" && req.Gender != "female" && req.Gender != "other" {
+		return c.Status(400).JSON(ErrorResponse{Message: "Gender must be male, female, or other"})
+	}
 
 	err := CreateUser(db, &models.User{
 		Email:     req.Email,

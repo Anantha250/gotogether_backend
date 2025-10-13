@@ -11,6 +11,7 @@ type DriverVehicle struct {
 	Seats        int    `json:"seats"`
 	Description  string `json:"description"`
 	IsActive     bool   `json:"is_active" gorm:"default:true"`
+	DrivingLicensePath string `json:"driving_license_url"`
 
 	Driver Driver `gorm:"foreignKey:DriverID"`
 }
@@ -24,6 +25,7 @@ type DriverVehicleSwagger struct {
 	Seats        int    `json:"seats"`
 	Description  string `json:"description"`
 	IsActive     bool   `json:"is_active" gorm:"default:true"`
+	DrivingLicensePath string `json:"driving_license_url"`
 
 	Driver *UserSwagger `json:"driver,omitempty"`
 }

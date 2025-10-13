@@ -5,7 +5,7 @@ import "gorm.io/gorm"
 type Driver struct {
 	gorm.Model
 	UserID         uint   `json:"user_id" gorm:"unique"`
-	DrivingLicense string `json:"driving_license"`
+	DrivingLicensePath string `json:"driving_license_url"`
 
 	Vehicles []DriverVehicle `json:"vehicles"`
 
@@ -18,7 +18,7 @@ type Driver struct {
 type DriverSwagger struct {
 	ID            uint   `json:"id"`
 	UserID       uint   `json:"user_id"`
-	DrivingLicense string `json:"driving_license"`
+	DrivingLicensePath string `json:"driving_license_url"`
 
 	Vehicles []DriverVehicleSwagger `json:"vehicles"`
 
