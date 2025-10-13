@@ -1,8 +1,8 @@
 package controllers
 
 import (
-	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
+	"Softdev_Backend/utils"
 	"errors"
 	"math"
 
@@ -145,20 +145,24 @@ func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 func GetMyDriverOffers(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
-		var driver models.Driver
-		if err := db.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver profile not found"})
-		}
 
-		var offers []dto.DriverOfferResponse
-		if err := db.Table("driver_offers").
-			Select("id, driver_id, vehicle_id, path_id, dates, time, price_per_seat, original_seats, available_seats, status").
-			Preload("Path").Preload("Vehicle").
-			Where("driver_id = ?", driver.ID).
-			Order("time desc").
-			Scan(&offers).Error; err != nil {
+		offers, err := utils.GetDriverOffersResponse(db, driverUserID)
+		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve your offers"})
 		}
+		// var driver models.Driver
+		// if err := db.First(&driver, "user_id = ?", driverUserID).Error; err != nil {
+		// 	return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Driver profile not found"})
+		// }
+
+		// var offers []dto.DriverOfferResponse
+		// if err := db.Table("driver_offers").
+		// 	Select("id, driver_id, vehicle_id, path_id, dates, time, price_per_seat, original_seats, available_seats, status").
+		// 	Where("driver_id = ?", driver.ID).
+		// 	Order("time desc").
+		// 	Scan(&offers).Error; err != nil {
+		// 	return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve your offers"})
+		// }
 		return c.Status(fiber.StatusOK).JSON(offers)
 	}
 }
