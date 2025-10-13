@@ -24,7 +24,9 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		fmt.Println("Error fetching driver offers:", err)
 		return
 	}
-
+	if len(driverOffers) == 0 {
+		fmt.Println("CRON JOB: No driver offers to match. in range", start_time.Format("15:04"), "to", end_time.Format("15:04"))
+	}
 	for _, offer := range driverOffers {
 		// Match each offer with the corresponding user requests
 		start_time := time.Time(offer.Time).Add(30 * time.Minute)
@@ -41,6 +43,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		}
 
 		if len(passengerRequests) == 0 {
+			fmt.Println("No matching passenger requests for offer ID:", offer.ID)
 			continue
 		}
 		available_seats := uint(offer.AvailableSeats)
@@ -65,10 +68,12 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				DriverID:           offer.DriverID,
 				PathID:             offer.PathID,
 				CarType:            offer.Vehicle.VehicleType,
+				DriverVehicleID:    offer.VehicleID,
 				Capacity:           int(available_seats),
 				Status:             "booked",
 				ScheduledStartTime: start_time,
 				Amount:             float64(total_price),
+				// Type:               "daily" or "package",
 			}
 
 			//save trip
@@ -94,6 +99,14 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				if err := tx.Create(&reservation).Error; err != nil {
 					return err
 				}
+				// update request status
+				if err := tx.Model(&models.PassengerRequest{}).Where("id = ?", req.ID).Update("status", true).Error; err != nil {
+					return err
+				}
+			}
+			// update offer status
+			if err := tx.Model(&models.DriverOffer{}).Where("id = ?", offer.ID).Update("status", true).Error; err != nil {
+				return err
 			}
 			return nil
 		})
