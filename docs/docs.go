@@ -978,7 +978,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/reports": {
+        "/report": {
             "post": {
                 "description": "Allows an authenticated user to submit a report, optionally linking it to a trip.",
                 "consumes": [
@@ -1254,32 +1254,20 @@ const docTemplate = `{
         },
         "/transactions/history": {
             "get": {
-                "description": "Retrieve user's top-up and withdraw history\nRetrieve user's wallet transaction history",
+                "description": "Retrieve user's top-up and withdraw history",
                 "consumes": [
-                    "application/json",
                     "application/json"
                 ],
                 "produces": [
-                    "application/json",
                     "application/json"
                 ],
                 "tags": [
-                    "Wallet",
                     "Wallet"
                 ],
                 "summary": "Get Transaction History",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    }
-                ],
                 "responses": {
                     "200": {
-                        "description": "Transaction history",
+                        "description": "List of transactions",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -2120,50 +2108,6 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Failed to upload/update profile picture",
-                        "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/wallet/transactions/history": {
-            "get": {
-                "description": "Retrieve user's top-up and withdraw history\nRetrieve user's wallet transaction history",
-                "consumes": [
-                    "application/json",
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json",
-                    "application/json"
-                ],
-                "tags": [
-                    "Wallet",
-                    "Wallet"
-                ],
-                "summary": "Get Transaction History",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Transaction history",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.TransactionSwagger"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
