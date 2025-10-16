@@ -184,15 +184,6 @@ func Withdraw(db *gorm.DB) fiber.Handler {
 // @Success      200 {array} models.TransactionSwagger "List of transactions"
 // @Failure      401 {object} ErrorResponse
 // @Router       /transactions/history [get]
-// @Summary      Get Transaction History
-// @Description  Retrieve user's wallet transaction history
-// @Tags         Wallet
-// @Accept       json
-// @Produce      json
-// @Param        Authorization header string true "Bearer Token"
-// @Success      200 {array} models.TransactionSwagger "Transaction history"
-// @Failure      401 {object} ErrorResponse
-// @Router       /wallet/transactions/history [get]
 func GetTransactionHistory(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
