@@ -137,6 +137,8 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Get("/ws/driver", websocket.New(wsc.DriverSocket))
 	app.Get("/ws/passenger", websocket.New(wsc.PassengerSocket))
 
+	// ใช้ test
+	// ####################################################################
 	app.Post("/test/add-driver-package", Controller.AddDriverPackage(db))
 	app.Get("/test/driver-package", Controller.GetDriverPackage(db))
 	app.Post("/test/add-passenger-package", Controller.AddPassengerPackage(db))
@@ -149,6 +151,11 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		services.MatchOfferWithRequest(db)
 		return c.SendString("Daily match executed")
 	})
+	app.Get("/test/reset_package", func(c *fiber.Ctx) error {
+		services.ResetPackageStatus(db)
+		return c.SendString("Package status reset executed")
+	})
+	// ####################################################################
 
 	app.Post("/driver/add-vehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
 	return app

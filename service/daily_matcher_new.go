@@ -3,17 +3,29 @@ package services
 import (
 	"Softdev_Backend/models"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 )
 
+var (
+	matcherMutex sync.Mutex
+)
+
 func MatchOfferWithRequest(db *gorm.DB) {
+	// Prevent concurrent execution
+	if !matcherMutex.TryLock() {
+		fmt.Println("CRON JOB: MatchOfferWithRequest already running, skipping this execution")
+		return
+	}
+	defer matcherMutex.Unlock()
+
 	fmt.Println("CRON JOB: Starting daily declarative trip matching...")
 	now := time.Now()
 	t := time.Date(now.Year(), now.Month(), 13, 8, 30, 0, 0, now.Location()) // เปลี่ยนเป็น t := time.Now().Add(2 * time.Hour) ถ้าจะใช้จริง
-	start_time := t.Add(-5 * time.Minute)
+	start_time := t.Add(-1 * time.Hour)
 	end_time := t.Add(1 * time.Hour)
 
 	var driverOffers []models.DriverOffer
@@ -120,6 +132,10 @@ func MatchOfferWithRequest(db *gorm.DB) {
 
 // This function will be executed in 0:00 AM every day to reset the status of daily packages
 func ResetPackageStatus(db *gorm.DB) {
+	// Wait for any running MatchOfferWithRequest to complete
+	matcherMutex.Lock()
+	defer matcherMutex.Unlock()
+
 	fmt.Println("CRON JOB: Resetting daily package status...")
 	if err := db.Model(&models.PassengerRequest{}).Where("status = ?", true).Update("status", false).Error; err != nil {
 		fmt.Println("Error resetting package status:", err)
