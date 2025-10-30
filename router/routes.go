@@ -145,5 +145,13 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	wsc := Controller.NewWebSocketController(db, rdc)
 	app.Get("/ws/driver", websocket.New(wsc.DriverSocket))
 	app.Get("/ws/passenger", websocket.New(wsc.PassengerSocket))
+
+	// Notification
+	noti := app.Group("/notifications", Middleware.JWT_Handler())
+	{
+		noti.Get("/my", Controller.GetNotifications(db))        //Get user's notifications
+		noti.Post("/create", Controller.CreateNotification(db)) //Create notification for user (for testing purposes)
+	}
+
 	return app
 }
