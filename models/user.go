@@ -1,6 +1,7 @@
 package models
 
 import (
+
 	"gorm.io/gorm"
 )
 
@@ -24,6 +25,7 @@ type User struct {
 	Gender         string `json:"gender"`
 	Phone          string `json:"phone"`
 	ProfilePicture string `json:"profile_picture"`
+	Birthdate	  string `json:"birthdate"`
 
 	// LicensePicture string `json:"license_picture"`
 	// CarPicture     string `json:"car_picture"`

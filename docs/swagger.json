@@ -16,7 +16,6 @@
         "version": "1.0"
     },
     "host": "129.150.62.182:8888",
-    "schemes": ["http"],
     "basePath": "/",
     "paths": {
         "/User/history": {
@@ -280,6 +279,191 @@
                 }
             }
         },
+        "/apply-driver": {
+            "post": {
+                "description": "Create a driver profile with driving license image and register a vehicle",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Apply to become a driver",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Driving License Image",
+                        "name": "driving_license",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle Type (motorcycle, car, suv)",
+                        "name": "vehicle_type",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle License Plate",
+                        "name": "license_plate",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle Model",
+                        "name": "model_vehicle",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of seats",
+                        "name": "seats",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle description",
+                        "name": "description",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Driver application successful",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ApplyDriverResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or missing fields",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "User not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "User is already a driver",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/driver/addVehicle": {
+            "post": {
+                "description": "Add a new vehicle to driver profile and upload driving license image for that vehicle",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Add a new vehicle (with license image)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Vehicle type (motorcycle, car, suv)",
+                        "name": "vehicle_type",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Model name",
+                        "name": "model_vehicle",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "License plate",
+                        "name": "license_plate",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of seats",
+                        "name": "seats",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Vehicle description",
+                        "name": "description",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Driving license image",
+                        "name": "driving_license",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Vehicle added successfully",
+                        "schema": {
+                            "$ref": "#/definitions/models.DriverVehicleSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Driver not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/driver/history": {
             "get": {
                 "security": [
@@ -354,19 +538,94 @@
                 }
             }
         },
-        "/driver/vehicles": {
-            "get": {
-                "description": "Retrieves all active vehicles associated with the currently authenticated driver",
+        "/driver/linkbank": {
+            "post": {
+                "description": "Allows driver to link or update their single bank account information",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Driver"
                 ],
-                "summary": "Get active vehicles of the logged-in driver",
+                "summary": "Link Bank Account",
+                "parameters": [
+                    {
+                        "description": "Bank account details",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.LinkBankAccountRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "List of active vehicles",
+                        "description": "Bank account linked successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Only drivers can link bank accounts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Driver not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/driver/vehicles": {
+            "get": {
+                "description": "Retrieve all vehicles registered by the current driver. Can filter by vehicle type (e.g. car, motorcycle).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Get all vehicles of the current driver",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter by vehicle type (motorcycle, car, suv)",
+                        "name": "vehicle_type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of vehicles",
                         "schema": {
                             "type": "array",
                             "items": {
@@ -377,19 +636,102 @@
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "404": {
-                        "description": "Driver profile not found",
+                        "description": "Driver not found",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/controllers.ErrorResponse"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/driver/vehicles/{id}": {
+            "delete": {
+                "description": "Allows the current driver to delete one of their registered vehicles",
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Delete a vehicle from the driver profile",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Vehicle ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Vehicle deleted successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid vehicle ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "You can only delete your own vehicle",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Vehicle not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -409,13 +751,6 @@
                 ],
                 "summary": "Create an Instant Trip Request",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
                     {
                         "description": "Instant Trip Request Body",
                         "name": "trip_request",
@@ -477,13 +812,6 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
                         "description": "Filter by vehicle type (motorcycle, car, suv)",
                         "name": "vehicle_type",
                         "in": "query"
@@ -499,8 +827,8 @@
                             }
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized",
+                    "500": {
+                        "description": "Internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -521,13 +849,6 @@
                 "summary": "Accept an Instant Trip",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
                         "type": "integer",
                         "description": "Instant Trip Request ID",
                         "name": "id",
@@ -540,6 +861,13 @@
                         "description": "The newly created trip object",
                         "schema": {
                             "$ref": "#/definitions/models.TripSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     },
                     "401": {
@@ -573,7 +901,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "Location"
+                    "Locations"
                 ],
                 "summary": "Get all locations",
                 "responses": {
@@ -595,7 +923,56 @@
                 }
             }
         },
-        "/reports": {
+        "/locations/list": {
+            "get": {
+                "description": "Retrieve multiple locations by comma-separated IDs",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Locations"
+                ],
+                "summary": "Get multiple locations by IDs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Comma-separated location IDs (e.g. 1,2,3)",
+                        "name": "ids",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of locations",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid query",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/report": {
             "post": {
                 "description": "Allows an authenticated user to submit a report, optionally linking it to a trip.",
                 "consumes": [
@@ -654,6 +1031,117 @@
                     },
                     "500": {
                         "description": "Could not submit report",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/reservation/{id}/boarding": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When passenger confirms boarding, save the current time to Reservation.BoardingTime",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Confirm passenger boarding time",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Boarding time recorded successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update boarding time",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/reservations/history": {
+            "get": {
+                "description": "Retrieve all reservations related to the logged-in user (as passenger or driver)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reservations"
+                ],
+                "summary": "Get User Reservations",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter by reservation status (e.g. confirmed, completed, cancelled)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of user reservations",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/controllers.MyReservationResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -758,6 +1246,280 @@
                 }
             }
         },
+        "/transactions/history": {
+            "get": {
+                "description": "Retrieve user's top-up and withdraw history",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "Get Transaction History",
+                "responses": {
+                    "200": {
+                        "description": "List of transactions",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.TransactionSwagger"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/book": {
+            "post": {
+                "description": "Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips",
+                    "Reservations"
+                ],
+                "summary": "Find and Join a Trip",
+                "parameters": [
+                    {
+                        "description": "Trip Search and Join Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.FindAndJoinTrip"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip matched and reservation created",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.FindAndJoinTripResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or validation failed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "No suitable trips found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Trip not available or insufficient balance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/cancel/{id}": {
+            "post": {
+                "description": "Allows a driver to cancel their trip. Refunds all passengers and triggers emergency requests for confirmed bookings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Cancel Trip",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip cancelled successfully",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.CancelTripResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trip ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Trip cannot be cancelled in its current state",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/cancel_reservation/{id}": {
+            "post": {
+                "description": "Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reservations"
+                ],
+                "summary": "Cancel Reservation",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cancellation result with refund info",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid reservation ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Invalid reservation state or trip status",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/confirm/{id}/passenger": {
+            "post": {
+                "description": "Allows a passenger to confirm arrival at their dropoff location when close enough.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Confirm Passenger Arrival",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Current Location ID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.LocationConfirmationByIDRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Arrival confirmed successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or location",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Invalid state or too far from destination",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/trips/create": {
             "post": {
                 "description": "Allows a driver to create a new trip with vehicle, path, and timing info",
@@ -768,7 +1530,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Create a new trip",
                 "parameters": [
@@ -822,6 +1584,208 @@
                 }
             }
         },
+        "/trips/estimate": {
+            "post": {
+                "description": "Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Estimate Trip Price",
+                "parameters": [
+                    {
+                        "description": "Trip Price Estimation Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.EstimateTripPriceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Estimated trip price details",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.EstimateTripPriceSwagger"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or validation failed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Location not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/reservations/{id}/confirm": {
+            "post": {
+                "description": "Allows the driver to confirm or reject a pending reservation. Only the assigned driver can perform this action.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reservations"
+                ],
+                "summary": "Confirm or Reject a Reservation",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Driver Confirmation Request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.DriverConfirmationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Reservation confirmation result",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ConfirmationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Reservation not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict or unauthorized action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/start/{id}": {
+            "post": {
+                "description": "Allows the driver to start a trip once it's ready to begin. Only the assigned driver can start the trip.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Start a Trip",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trip started successfully",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.TripStatusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid trip ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - not the trip's driver",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Trip cannot be started in its current state",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/trips/view": {
             "get": {
                 "description": "Retrieves all trips with path, driver, vehicle, and reservations info",
@@ -829,7 +1793,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get all trips",
                 "responses": {
@@ -861,7 +1825,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get trips optionally filtered by status",
                 "parameters": [
@@ -901,7 +1865,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "Trip"
+                    "Trips"
                 ],
                 "summary": "Get trip by ID",
                 "parameters": [
@@ -917,11 +1881,88 @@
                     "200": {
                         "description": "Trip details",
                         "schema": {
-                            "$ref": "#/definitions/models.TripSwagger"
+                            "$ref": "#/definitions/controllers.TripDetailResponse"
                         }
                     },
                     "400": {
                         "description": "Invalid trip ID",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Unauthorized access to this trip",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Trip not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/trips/{id}/rating": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Allows a passenger to rate and comment on a driver after a trip",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trips"
+                ],
+                "summary": "Submit a review for a driver",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Trip ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Review Body",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ReviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Review submitted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
@@ -933,7 +1974,7 @@
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Could not submit review",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
@@ -1006,6 +2047,68 @@
                 }
             }
         },
+        "/user/profile/edit-picture": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Uploads a profile picture to Cloudinary and updates user's profile",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User Profile"
+                ],
+                "summary": "Upload user profile picture",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Profile Picture",
+                        "name": "profile_picture",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Profile picture updated successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Profile picture is required",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "User not found",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to upload/update profile picture",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/withdraw": {
             "post": {
                 "description": "Withdraw amount for drivers",
@@ -1067,6 +2170,37 @@
         }
     },
     "definitions": {
+        "controllers.ApplyDriverResponse": {
+            "type": "object",
+            "properties": {
+                "driver": {
+                    "$ref": "#/definitions/models.DriverSwagger"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
+        "controllers.CancelTripResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "The trip has been successfully cancelled. All passengers have been notified and refunded."
+                },
+                "penalty_applied": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "refunded_passengers": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
         "controllers.ConfirmTopUpRequest": {
             "type": "object",
             "properties": {
@@ -1083,6 +2217,27 @@
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "controllers.ConfirmationResponse": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "confirm"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Reservation confirmed successfully."
+                },
+                "reservation_id": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "status": {
+                    "type": "string",
+                    "example": "confirmed"
                 }
             }
         },
@@ -1110,6 +2265,22 @@
                 }
             }
         },
+        "controllers.DriverConfirmationRequest": {
+            "type": "object",
+            "required": [
+                "action"
+            ],
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "confirm",
+                        "reject"
+                    ],
+                    "example": "confirm"
+                }
+            }
+        },
         "controllers.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1118,6 +2289,168 @@
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "controllers.EstimateTripPriceRequest": {
+            "type": "object",
+            "properties": {
+                "dropoff_location_id": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "pickup_location_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "seats_required": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
+                }
+            }
+        },
+        "controllers.EstimateTripPriceSwagger": {
+            "type": "object",
+            "properties": {
+                "base_fare": {
+                    "type": "number",
+                    "example": 20
+                },
+                "distance_km": {
+                    "type": "string",
+                    "example": "4.32"
+                },
+                "estimated_price": {
+                    "type": "string",
+                    "example": "63.20"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Estimated price for your selected trip."
+                },
+                "rate_per_km": {
+                    "type": "number",
+                    "example": 10
+                },
+                "seats": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
+                }
+            }
+        },
+        "controllers.FindAndJoinTripResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Successfully found a trip! Waiting for driver confirmation."
+                },
+                "reservation": {
+                    "$ref": "#/definitions/models.ReservationSwagger"
+                }
+            }
+        },
+        "controllers.LinkBankAccountRequest": {
+            "type": "object",
+            "required": [
+                "bank_account_name",
+                "bank_account_number",
+                "bank_name"
+            ],
+            "properties": {
+                "bank_account_name": {
+                    "type": "string",
+                    "example": "Anantachai Jarnjuea"
+                },
+                "bank_account_number": {
+                    "type": "string",
+                    "example": "1234567890"
+                },
+                "bank_code": {
+                    "type": "string",
+                    "example": "014"
+                },
+                "bank_name": {
+                    "type": "string",
+                    "example": "SCB"
+                }
+            }
+        },
+        "controllers.LocationConfirmationByIDRequest": {
+            "type": "object",
+            "properties": {
+                "current_location_id": {
+                    "type": "integer",
+                    "example": 45
+                }
+            }
+        },
+        "controllers.MyReservationResponse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "driver": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "dropoff_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
+                },
+                "dropoff_location_id": {
+                    "type": "integer"
+                },
+                "escrow_status": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "passenger": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "pickup_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
+                },
+                "pickup_location_id": {
+                    "type": "integer"
+                },
+                "scheduled_start_time": {
+                    "type": "string"
+                },
+                "seats": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "trip_id": {
+                    "type": "integer"
+                },
+                "trip_type": {
+                    "type": "string"
+                },
+                "vehicle": {
+                    "$ref": "#/definitions/models.DriverVehicleSwagger"
+                }
+            }
+        },
+        "controllers.ReviewRequest": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "integer"
                 }
             }
         },
@@ -1172,6 +2505,133 @@
                 }
             }
         },
+        "controllers.TripDetailResponse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "capacity": {
+                    "type": "integer"
+                },
+                "car_type": {
+                    "type": "string"
+                },
+                "distance_km": {
+                    "type": "number"
+                },
+                "driver": {
+                    "$ref": "#/definitions/models.UserSwagger"
+                },
+                "driver_vehicle": {
+                    "$ref": "#/definitions/models.DriverVehicleSwagger"
+                },
+                "duration_sec": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "path": {
+                    "$ref": "#/definitions/models.PathSwagger"
+                },
+                "reservations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "amount": {
+                                "type": "number"
+                            },
+                            "boarding_time": {
+                                "type": "string"
+                            },
+                            "daily_package_id": {
+                                "type": "integer"
+                            },
+                            "dropoff_location": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            },
+                            "dropoff_location_id": {
+                                "type": "integer"
+                            },
+                            "dropoff_time": {
+                                "type": "string"
+                            },
+                            "escrow_status": {
+                                "type": "string"
+                            },
+                            "id": {
+                                "type": "integer"
+                            },
+                            "passenger": {
+                                "$ref": "#/definitions/models.UserSwagger"
+                            },
+                            "passenger_id": {
+                                "type": "integer"
+                            },
+                            "pickup_location": {
+                                "$ref": "#/definitions/models.LocationSwagger"
+                            },
+                            "pickup_location_id": {
+                                "type": "integer"
+                            },
+                            "seats": {
+                                "type": "integer"
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "trip_id": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                },
+                "scheduled_start_time": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "trip_type": {
+                    "type": "string"
+                }
+            }
+        },
+        "controllers.TripStatusDetail": {
+            "type": "object",
+            "properties": {
+                "driver_id": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "id": {
+                    "type": "integer",
+                    "example": 15
+                },
+                "scheduled_start_time": {
+                    "type": "string",
+                    "example": "2025-10-11T14:30:00Z"
+                },
+                "status": {
+                    "type": "string",
+                    "example": "in_progress"
+                }
+            }
+        },
+        "controllers.TripStatusResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Trip started successfully!"
+                },
+                "trip": {
+                    "$ref": "#/definitions/controllers.TripStatusDetail"
+                }
+            }
+        },
         "controllers.WithdrawRequest": {
             "type": "object",
             "properties": {
@@ -1191,6 +2651,49 @@
                 }
             }
         },
+        "dto.ReviewResponse": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "score": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.DriverSwagger": {
+            "type": "object",
+            "properties": {
+                "bank_account_name": {
+                    "type": "string"
+                },
+                "bank_account_number": {
+                    "type": "string"
+                },
+                "bank_code": {
+                    "type": "string"
+                },
+                "bank_name": {
+                    "type": "string"
+                },
+                "driving_license_url": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "integer"
+                },
+                "vehicles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.DriverVehicleSwagger"
+                    }
+                }
+            }
+        },
         "models.DriverVehicleSwagger": {
             "type": "object",
             "properties": {
@@ -1202,6 +2705,9 @@
                 },
                 "driver_id": {
                     "type": "integer"
+                },
+                "driving_license_url": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "integer"
@@ -1224,14 +2730,36 @@
                 }
             }
         },
+        "models.FindAndJoinTrip": {
+            "type": "object",
+            "properties": {
+                "desired_departure_time": {
+                    "type": "string",
+                    "example": "2025-10-11T18:45:00Z"
+                },
+                "dropoff_location_id": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "pickup_location_id": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "seats_required": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "vehicle_type": {
+                    "type": "string",
+                    "example": "car"
+                }
+            }
+        },
         "models.InstantTripRequestSwagger": {
             "type": "object",
             "properties": {
                 "accepted_driver_id": {
                     "type": "integer"
-                },
-                "dropoff_location": {
-                    "$ref": "#/definitions/models.LocationSwagger"
                 },
                 "dropoff_location_id": {
                     "type": "integer"
@@ -1242,14 +2770,8 @@
                 "id": {
                     "type": "integer"
                 },
-                "passenger": {
-                    "$ref": "#/definitions/models.UserSwagger"
-                },
                 "passenger_id": {
                     "type": "integer"
-                },
-                "pickup_location": {
-                    "$ref": "#/definitions/models.LocationSwagger"
                 },
                 "pickup_location_id": {
                     "type": "integer"
@@ -1324,17 +2846,34 @@
         },
         "models.RegisterRequest": {
             "type": "object",
+            "required": [
+                "birthdate"
+            ],
             "properties": {
+                "birthdate": {
+                    "type": "string"
+                },
                 "confirm_password": {
                     "type": "string"
                 },
                 "email": {
                     "type": "string"
                 },
+                "gender": {
+                    "type": "string",
+                    "enum": [
+                        "male",
+                        "female",
+                        "other"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "password": {
+                    "type": "string"
+                },
+                "phone": {
                     "type": "string"
                 }
             }
@@ -1383,17 +2922,11 @@
                 "passenger_id": {
                     "type": "integer"
                 },
-                "requested_dropoff_lat": {
-                    "type": "number"
+                "pickup_location": {
+                    "$ref": "#/definitions/models.LocationSwagger"
                 },
-                "requested_dropoff_lng": {
-                    "type": "number"
-                },
-                "requested_pickup_lat": {
-                    "type": "number"
-                },
-                "requested_pickup_lng": {
-                    "type": "number"
+                "pickup_location_id": {
+                    "type": "integer"
                 },
                 "seats": {
                     "type": "integer"
@@ -1401,10 +2934,30 @@
                 "status": {
                     "type": "string"
                 },
-                "trip": {
-                    "$ref": "#/definitions/models.TripSwagger"
-                },
                 "trip_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.TransactionSwagger": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "user_id": {
                     "type": "integer"
                 }
             }
@@ -1439,6 +2992,9 @@
                 "path": {
                     "$ref": "#/definitions/models.PathSwagger"
                 },
+                "path_id": {
+                    "type": "integer"
+                },
                 "reservations": {
                     "type": "array",
                     "items": {
@@ -1449,6 +3005,9 @@
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                },
+                "trip_type": {
                     "type": "string"
                 }
             }

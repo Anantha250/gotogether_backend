@@ -22,7 +22,6 @@ type CreateInstantTripRequest struct {
 // @Tags         Instant Trips
 // @Accept       json
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        trip_request body CreateInstantTripRequest true "Instant Trip Request Body"
 // @Success      201 {object} models.InstantTripRequestSwagger "Successfully created the instant trip request"
 // @Failure      400 {object} map[string]interface{} "Invalid input format or validation failed"
@@ -33,6 +32,7 @@ type CreateInstantTripRequest struct {
 func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
+
 		var req CreateInstantTripRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
@@ -42,7 +42,8 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		var pickup, dropoff models.Location
-		if db.First(&pickup, req.PickupLocationID).Error != nil || db.First(&dropoff, req.DropoffLocationID).Error != nil {
+		if db.First(&pickup, req.PickupLocationID).Error != nil ||
+			db.First(&dropoff, req.DropoffLocationID).Error != nil {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Location not found"})
 		}
 
@@ -54,20 +55,21 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 			ratePerKm = 10.0
 		case "suv":
 			ratePerKm = 15.0
+		default:
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid vehicle type"})
 		}
 
 		distance := Haversine(pickup.Lat, pickup.Lng, dropoff.Lat, dropoff.Lng)
 		basePrice := distance * ratePerKm
 
 		const minimumTripPrice = 20.0
-		if basePrice < minimumTripPrice {
-			basePrice = minimumTripPrice
-		}
+		basePrice = minimumTripPrice + basePrice
 
 		instantFee := basePrice * 0.5
 		totalPrice := basePrice + instantFee
 
 		var newRequest models.InstantTripRequest
+
 		err := db.Transaction(func(tx *gorm.DB) error {
 			var passenger models.User
 			if err := tx.First(&passenger, passengerID).Error; err != nil {
@@ -76,6 +78,7 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 			if float64(passenger.Balance) < totalPrice {
 				return errors.New("insufficient balance")
 			}
+
 			passenger.Balance -= int64(totalPrice)
 			if err := tx.Save(&passenger).Error; err != nil {
 				return err
@@ -96,24 +99,40 @@ func CreateInstantTrip(db *gorm.DB) fiber.Handler {
 		if err != nil {
 			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 		}
-		return c.Status(fiber.StatusCreated).JSON(newRequest)
+
+		response := models.InstantTripRequestSwagger{
+			ID:                newRequest.ID,
+			PassengerID:       newRequest.PassengerID,
+			PickupLocationID:  newRequest.PickupLocationID,
+			DropoffLocationID: newRequest.DropoffLocationID,
+			VehicleType:       newRequest.VehicleType,
+			Price:             newRequest.Price,
+			Status:            newRequest.Status,
+			ExpiryTime:        newRequest.ExpiryTime,
+			AcceptedDriverID:  newRequest.AcceptedDriverID,
+			ResultingTripID:   newRequest.ResultingTripID,
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(response)
 	}
 }
+
 
 // @Summary      Get Instant Trip Board
 // @Description  Allows drivers to see available instant trip requests. Can be filtered by vehicle_type.
 // @Tags         Instant Trips
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        vehicle_type query string false "Filter by vehicle type (motorcycle, car, suv)"
 // @Success      200 {array} models.InstantTripRequestSwagger "A list of pending instant trip requests"
-// @Failure      401 {object} map[string]interface{} "Unauthorized"
+// @Failure      500 {object} map[string]interface{} "Internal server error"
 // @Router       /instant-trips/board [get]
 func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		vehicleType := c.Query("vehicle_type")
 
-		query := db.Preload("PickupLocation").Preload("DropoffLocation").
+		query := db.
+			Preload("PickupLocation").
+			Preload("DropoffLocation").
 			Where("status = ? AND expiry_time > ?", "pending", time.Now()).
 			Order("created_at desc")
 
@@ -125,17 +144,35 @@ func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 		if err := query.Find(&requests).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch trip board"})
 		}
-		return c.JSON(requests)
+
+		responses := make([]models.InstantTripRequestSwagger, len(requests))
+		for i, r := range requests {
+			responses[i] = models.InstantTripRequestSwagger{
+				ID:                r.ID,
+				PassengerID:       r.PassengerID,
+				PickupLocationID:  r.PickupLocationID,
+				DropoffLocationID: r.DropoffLocationID,
+				VehicleType:       r.VehicleType,
+				Price:             r.Price,
+				Status:            r.Status,
+				ExpiryTime:        r.ExpiryTime,
+				AcceptedDriverID:  r.AcceptedDriverID,
+				ResultingTripID:   r.ResultingTripID,
+			}
+		}
+
+		return c.JSON(responses)
 	}
 }
+
 
 // @Summary      Accept an Instant Trip
 // @Description  Allows a driver to accept a pending instant trip request. This is a first-come, first-served action.
 // @Tags         Instant Trips
 // @Produce      json
-// @Param        Authorization header string true "Bearer Token"
 // @Param        id path int true "Instant Trip Request ID"
 // @Success      200 {object} models.TripSwagger "The newly created trip object"
+// @Failure      400 {object} map[string]interface{} "Invalid request ID"
 // @Failure      401 {object} map[string]interface{} "Unauthorized"
 // @Failure      404 {object} map[string]interface{} "Request not found"
 // @Failure      409 {object} map[string]interface{} "Request already accepted, expired, or other conflict"
@@ -143,14 +180,25 @@ func GetInstantTripBoard(db *gorm.DB) fiber.Handler {
 func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
-		requestID, _ := c.ParamsInt("id")
+
+		requestID, err := c.ParamsInt("id")
+		if err != nil || requestID <= 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request ID"})
+		}
 
 		var resultingTrip models.Trip
-		err := db.Transaction(func(tx *gorm.DB) error {
+		var pickupLocationID uint
+		var dropoffLocationID uint
+
+		err = db.Transaction(func(tx *gorm.DB) error {
 			var req models.InstantTripRequest
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("PickupLocation").Preload("DropoffLocation").First(&req, requestID).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Preload("PickupLocation").
+				Preload("DropoffLocation").
+				First(&req, requestID).Error; err != nil {
 				return errors.New("request not found")
 			}
+
 			if req.Status != "pending" {
 				return errors.New("this request has already been accepted or has expired")
 			}
@@ -170,10 +218,13 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				return fmt.Errorf("you do not have a registered vehicle of type '%s'", req.VehicleType)
 			}
 
+			distanceKm := Haversine(req.PickupLocation.Lat, req.PickupLocation.Lng, req.DropoffLocation.Lat, req.DropoffLocation.Lng)
+			durationSec := int((distanceKm / 50.0) * 3600) 
+
 			newPath := models.Path{
-				Name:      fmt.Sprintf("Instant Trip Path for Request %d", req.ID),
-				Locations: []*models.Location{&req.PickupLocation, &req.DropoffLocation},
+				Name:      fmt.Sprintf("Instant Trip Path #%d", req.ID),
 				DriverID:  &driverUserID,
+				Locations: []*models.Location{&req.PickupLocation, &req.DropoffLocation},
 			}
 			if err := tx.Create(&newPath).Error; err != nil {
 				return err
@@ -182,11 +233,15 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			resultingTrip = models.Trip{
 				DriverID:           driverUserID,
 				PathID:             newPath.ID,
+				DriverVehicleID:    vehicle.ID,
 				CarType:            req.VehicleType,
 				Capacity:           vehicle.Seats - 1,
 				Status:             "booked",
 				ScheduledStartTime: time.Now(),
 				Amount:             req.Price,
+				DistanceKm:         math.Round(distanceKm*100) / 100,
+				DurationSec:        durationSec,
+				TripType:          "instant",
 			}
 			if err := tx.Create(&resultingTrip).Error; err != nil {
 				return err
@@ -199,6 +254,7 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 				EscrowStatus:      "pending",
 				Status:            "confirmed",
 				Seats:             1,
+				PickupLocationID:  req.PickupLocationID,
 				DropoffLocationID: req.DropoffLocationID,
 			}
 			if err := tx.Create(&reservation).Error; err != nil {
@@ -208,12 +264,45 @@ func AcceptInstantTrip(db *gorm.DB) fiber.Handler {
 			req.Status = "accepted"
 			req.AcceptedDriverID = &driverUserID
 			req.ResultingTripID = &resultingTrip.ID
+
+			pickupLocationID = req.PickupLocationID
+			dropoffLocationID = req.DropoffLocationID
+
 			return tx.Save(&req).Error
 		})
 
+
 		if err != nil {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			switch err.Error() {
+			case "request not found":
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+			case "driver profile not found":
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": err.Error()})
+			case "this request has already been accepted or has expired", "this request has expired":
+				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			default:
+				return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			}
 		}
-		return c.Status(fiber.StatusOK).JSON(resultingTrip)
+
+		response := fiber.Map{
+			"id":                   resultingTrip.ID,
+			"amount":               resultingTrip.Amount,
+			"status":               resultingTrip.Status,
+			"car_type":             resultingTrip.CarType,
+			"capacity":             resultingTrip.Capacity,
+			"distance_km":          resultingTrip.DistanceKm,
+			"duration_sec":         resultingTrip.DurationSec,
+			"scheduled_start_time": resultingTrip.ScheduledStartTime,
+			"path": fiber.Map{
+				"id":   resultingTrip.PathID,
+				"name": fmt.Sprintf("Instant Trip Path #%d", requestID),
+				"pickup_location_id":  pickupLocationID,
+				"dropoff_location_id": dropoffLocationID,
+			},
+			"trip_type": resultingTrip.TripType,
+		}
+
+		return c.Status(fiber.StatusOK).JSON(response)
 	}
 }

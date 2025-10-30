@@ -35,8 +35,4 @@ type InstantTripRequestSwagger struct {
     ExpiryTime       time.Time         `json:"expiry_time"`
     AcceptedDriverID *uint             `json:"accepted_driver_id,omitempty"`
     ResultingTripID  *uint             `json:"resulting_trip_id,omitempty"`
-
-    Passenger       UserSwagger       `json:"passenger"`
-    PickupLocation  LocationSwagger   `json:"pickup_location"`
-    DropoffLocation LocationSwagger   `json:"dropoff_location"`
 }

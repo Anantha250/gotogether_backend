@@ -47,6 +47,8 @@ type ErrorResponse struct {
     Message string `json:"message"`
 }
 
+
+
 // @Summary      Create Top-Up Transaction
 // @Description  Generate a QR code for top-up
 // @Tags         Wallet
@@ -173,3 +175,43 @@ func Withdraw(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
+
+// @Summary      Get Transaction History
+// @Description  Retrieve user's top-up and withdraw history
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Success      200 {array} models.TransactionSwagger "List of transactions"
+// @Failure      401 {object} ErrorResponse
+// @Router       /transactions/history [get]
+func GetTransactionHistory(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var transactions []models.Transaction
+		if err := db.
+			Where("user_id = ?", userID).
+			Order("created_at desc").
+			Find(&transactions).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{
+				Message: "Failed to retrieve transaction history",
+			})
+		}
+
+		history := make([]models.TransactionSwagger, len(transactions))
+		for i, tx := range transactions {
+			history[i] = models.TransactionSwagger{
+				ID:        tx.ID,
+				UserID:    tx.UserID,
+				Amount:    tx.Amount,
+				Type:      string(tx.Type),
+				Status:    tx.Status,
+				CreatedAt: tx.CreatedAt,
+			}
+		}
+
+		return c.JSON(history)
+	}
+}
+
+

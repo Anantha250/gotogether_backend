@@ -1,5 +1,27 @@
 basePath: /
 definitions:
+  controllers.ApplyDriverResponse:
+    properties:
+      driver:
+        $ref: '#/definitions/models.DriverSwagger'
+      message:
+        type: string
+      role:
+        type: string
+    type: object
+  controllers.CancelTripResponse:
+    properties:
+      message:
+        example: The trip has been successfully cancelled. All passengers have been
+          notified and refunded.
+        type: string
+      penalty_applied:
+        example: true
+        type: boolean
+      refunded_passengers:
+        example: 3
+        type: integer
+    type: object
   controllers.ConfirmTopUpRequest:
     properties:
       transaction_id:
@@ -10,6 +32,21 @@ definitions:
       balance:
         type: integer
       message:
+        type: string
+    type: object
+  controllers.ConfirmationResponse:
+    properties:
+      action:
+        example: confirm
+        type: string
+      message:
+        example: Reservation confirmed successfully.
+        type: string
+      reservation_id:
+        example: 12
+        type: integer
+      status:
+        example: confirmed
         type: string
     type: object
   controllers.CreateInstantTripRequest:
@@ -29,12 +66,135 @@ definitions:
     - pickup_location_id
     - vehicle_type
     type: object
+  controllers.DriverConfirmationRequest:
+    properties:
+      action:
+        enum:
+        - confirm
+        - reject
+        example: confirm
+        type: string
+    required:
+    - action
+    type: object
   controllers.ErrorResponse:
     properties:
       error:
         type: string
       message:
         type: string
+    type: object
+  controllers.EstimateTripPriceRequest:
+    properties:
+      dropoff_location_id:
+        example: 2
+        type: integer
+      pickup_location_id:
+        example: 1
+        type: integer
+      seats_required:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
+        type: string
+    type: object
+  controllers.EstimateTripPriceSwagger:
+    properties:
+      base_fare:
+        example: 20
+        type: number
+      distance_km:
+        example: "4.32"
+        type: string
+      estimated_price:
+        example: "63.20"
+        type: string
+      message:
+        example: Estimated price for your selected trip.
+        type: string
+      rate_per_km:
+        example: 10
+        type: number
+      seats:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
+        type: string
+    type: object
+  controllers.FindAndJoinTripResponse:
+    properties:
+      message:
+        example: Successfully found a trip! Waiting for driver confirmation.
+        type: string
+      reservation:
+        $ref: '#/definitions/models.ReservationSwagger'
+    type: object
+  controllers.LinkBankAccountRequest:
+    properties:
+      bank_account_name:
+        example: Anantachai Jarnjuea
+        type: string
+      bank_account_number:
+        example: "1234567890"
+        type: string
+      bank_code:
+        example: "014"
+        type: string
+      bank_name:
+        example: SCB
+        type: string
+    required:
+    - bank_account_name
+    - bank_account_number
+    - bank_name
+    type: object
+  controllers.LocationConfirmationByIDRequest:
+    properties:
+      current_location_id:
+        example: 45
+        type: integer
+    type: object
+  controllers.MyReservationResponse:
+    properties:
+      amount:
+        type: number
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      dropoff_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      dropoff_location_id:
+        type: integer
+      escrow_status:
+        type: string
+      id:
+        type: integer
+      passenger:
+        $ref: '#/definitions/models.UserSwagger'
+      pickup_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      pickup_location_id:
+        type: integer
+      scheduled_start_time:
+        type: string
+      seats:
+        type: integer
+      status:
+        type: string
+      trip_id:
+        type: integer
+      trip_type:
+        type: string
+      vehicle:
+        $ref: '#/definitions/models.DriverVehicleSwagger'
+    type: object
+  controllers.ReviewRequest:
+    properties:
+      comment:
+        type: string
+      score:
+        type: integer
     type: object
   controllers.TopUpRequest:
     properties:
@@ -70,6 +230,91 @@ definitions:
     - scheduled_start_time
     - vehicle_id
     type: object
+  controllers.TripDetailResponse:
+    properties:
+      amount:
+        type: number
+      capacity:
+        type: integer
+      car_type:
+        type: string
+      distance_km:
+        type: number
+      driver:
+        $ref: '#/definitions/models.UserSwagger'
+      driver_vehicle:
+        $ref: '#/definitions/models.DriverVehicleSwagger'
+      duration_sec:
+        type: integer
+      id:
+        type: integer
+      path:
+        $ref: '#/definitions/models.PathSwagger'
+      reservations:
+        items:
+          properties:
+            amount:
+              type: number
+            boarding_time:
+              type: string
+            daily_package_id:
+              type: integer
+            dropoff_location:
+              $ref: '#/definitions/models.LocationSwagger'
+            dropoff_location_id:
+              type: integer
+            dropoff_time:
+              type: string
+            escrow_status:
+              type: string
+            id:
+              type: integer
+            passenger:
+              $ref: '#/definitions/models.UserSwagger'
+            passenger_id:
+              type: integer
+            pickup_location:
+              $ref: '#/definitions/models.LocationSwagger'
+            pickup_location_id:
+              type: integer
+            seats:
+              type: integer
+            status:
+              type: string
+            trip_id:
+              type: integer
+          type: object
+        type: array
+      scheduled_start_time:
+        type: string
+      status:
+        type: string
+      trip_type:
+        type: string
+    type: object
+  controllers.TripStatusDetail:
+    properties:
+      driver_id:
+        example: 3
+        type: integer
+      id:
+        example: 15
+        type: integer
+      scheduled_start_time:
+        example: "2025-10-11T14:30:00Z"
+        type: string
+      status:
+        example: in_progress
+        type: string
+    type: object
+  controllers.TripStatusResponse:
+    properties:
+      message:
+        example: Trip started successfully!
+        type: string
+      trip:
+        $ref: '#/definitions/controllers.TripStatusDetail'
+    type: object
   controllers.WithdrawRequest:
     properties:
       amount:
@@ -82,6 +327,34 @@ definitions:
       message:
         type: string
     type: object
+  dto.ReviewResponse:
+    properties:
+      comment:
+        type: string
+      score:
+        type: integer
+    type: object
+  models.DriverSwagger:
+    properties:
+      bank_account_name:
+        type: string
+      bank_account_number:
+        type: string
+      bank_code:
+        type: string
+      bank_name:
+        type: string
+      driving_license_url:
+        type: string
+      id:
+        type: integer
+      user_id:
+        type: integer
+      vehicles:
+        items:
+          $ref: '#/definitions/models.DriverVehicleSwagger'
+        type: array
+    type: object
   models.DriverVehicleSwagger:
     properties:
       description:
@@ -90,6 +363,8 @@ definitions:
         $ref: '#/definitions/models.UserSwagger'
       driver_id:
         type: integer
+      driving_license_url:
+        type: string
       id:
         type: integer
       is_active:
@@ -104,24 +379,36 @@ definitions:
         description: car, motorcycle
         type: string
     type: object
+  models.FindAndJoinTrip:
+    properties:
+      desired_departure_time:
+        example: "2025-10-11T18:45:00Z"
+        type: string
+      dropoff_location_id:
+        example: 2
+        type: integer
+      pickup_location_id:
+        example: 1
+        type: integer
+      seats_required:
+        example: 1
+        type: integer
+      vehicle_type:
+        example: car
+        type: string
+    type: object
   models.InstantTripRequestSwagger:
     properties:
       accepted_driver_id:
         type: integer
-      dropoff_location:
-        $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
         type: integer
       expiry_time:
         type: string
       id:
         type: integer
-      passenger:
-        $ref: '#/definitions/models.UserSwagger'
       passenger_id:
         type: integer
-      pickup_location:
-        $ref: '#/definitions/models.LocationSwagger'
       pickup_location_id:
         type: integer
       price:
@@ -170,14 +457,26 @@ definitions:
     type: object
   models.RegisterRequest:
     properties:
+      birthdate:
+        type: string
       confirm_password:
         type: string
       email:
+        type: string
+      gender:
+        enum:
+        - male
+        - female
+        - other
         type: string
       name:
         type: string
       password:
         type: string
+      phone:
+        type: string
+    required:
+    - birthdate
     type: object
   models.ReportRequestSwagger:
     properties:
@@ -208,21 +507,30 @@ definitions:
         $ref: '#/definitions/models.UserSwagger'
       passenger_id:
         type: integer
-      requested_dropoff_lat:
-        type: number
-      requested_dropoff_lng:
-        type: number
-      requested_pickup_lat:
-        type: number
-      requested_pickup_lng:
-        type: number
+      pickup_location:
+        $ref: '#/definitions/models.LocationSwagger'
+      pickup_location_id:
+        type: integer
       seats:
         type: integer
       status:
         type: string
-      trip:
-        $ref: '#/definitions/models.TripSwagger'
       trip_id:
+        type: integer
+    type: object
+  models.TransactionSwagger:
+    properties:
+      amount:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      status:
+        type: string
+      type:
+        type: string
+      user_id:
         type: integer
     type: object
   models.TripSwagger:
@@ -245,6 +553,8 @@ definitions:
         type: integer
       path:
         $ref: '#/definitions/models.PathSwagger'
+      path_id:
+        type: integer
       reservations:
         items:
           $ref: '#/definitions/models.ReservationSwagger'
@@ -252,6 +562,8 @@ definitions:
       scheduled_start_time:
         type: string
       status:
+        type: string
+      trip_type:
         type: string
     type: object
   models.UpdateProfileInput:
@@ -478,6 +790,133 @@ paths:
       summary: Ban a user
       tags:
       - Admin
+  /apply-driver:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Create a driver profile with driving license image and register
+        a vehicle
+      parameters:
+      - description: Driving License Image
+        in: formData
+        name: driving_license
+        required: true
+        type: file
+      - description: Vehicle Type (motorcycle, car, suv)
+        in: formData
+        name: vehicle_type
+        required: true
+        type: string
+      - description: Vehicle License Plate
+        in: formData
+        name: license_plate
+        required: true
+        type: string
+      - description: Vehicle Model
+        in: formData
+        name: model_vehicle
+        required: true
+        type: string
+      - description: Number of seats
+        in: formData
+        name: seats
+        type: integer
+      - description: Vehicle description
+        in: formData
+        name: description
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Driver application successful
+          schema:
+            $ref: '#/definitions/controllers.ApplyDriverResponse'
+        "400":
+          description: Invalid request or missing fields
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: User is already a driver
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Apply to become a driver
+      tags:
+      - Driver
+  /driver/addVehicle:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Add a new vehicle to driver profile and upload driving license
+        image for that vehicle
+      parameters:
+      - description: Vehicle type (motorcycle, car, suv)
+        in: formData
+        name: vehicle_type
+        required: true
+        type: string
+      - description: Model name
+        in: formData
+        name: model_vehicle
+        required: true
+        type: string
+      - description: License plate
+        in: formData
+        name: license_plate
+        required: true
+        type: string
+      - description: Number of seats
+        in: formData
+        name: seats
+        required: true
+        type: integer
+      - description: Vehicle description
+        in: formData
+        name: description
+        type: string
+      - description: Driving license image
+        in: formData
+        name: driving_license
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Vehicle added successfully
+          schema:
+            $ref: '#/definitions/models.DriverVehicleSwagger'
+        "400":
+          description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Driver not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Add a new vehicle (with license image)
+      tags:
+      - Driver
   /driver/history:
     get:
       consumes:
@@ -527,15 +966,64 @@ paths:
       summary: Get driver trip history
       tags:
       - Driver
-  /driver/vehicles:
-    get:
-      description: Retrieves all active vehicles associated with the currently authenticated
-        driver
+  /driver/linkbank:
+    post:
+      consumes:
+      - application/json
+      description: Allows driver to link or update their single bank account information
+      parameters:
+      - description: Bank account details
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.LinkBankAccountRequest'
       produces:
       - application/json
       responses:
         "200":
-          description: List of active vehicles
+          description: Bank account linked successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Only drivers can link bank accounts
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Driver not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Link Bank Account
+      tags:
+      - Driver
+  /driver/vehicles:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve all vehicles registered by the current driver. Can filter
+        by vehicle type (e.g. car, motorcycle).
+      parameters:
+      - description: Filter by vehicle type (motorcycle, car, suv)
+        in: query
+        name: vehicle_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of vehicles
           schema:
             items:
               $ref: '#/definitions/models.DriverVehicleSwagger'
@@ -543,16 +1031,71 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/controllers.ErrorResponse'
+            additionalProperties:
+              type: string
+            type: object
         "404":
-          description: Driver profile not found
+          description: Driver not found
           schema:
-            $ref: '#/definitions/controllers.ErrorResponse'
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: Internal server error
           schema:
-            $ref: '#/definitions/controllers.ErrorResponse'
-      summary: Get active vehicles of the logged-in driver
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get all vehicles of the current driver
+      tags:
+      - Driver
+  /driver/vehicles/{id}:
+    delete:
+      description: Allows the current driver to delete one of their registered vehicles
+      parameters:
+      - description: Vehicle ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: Vehicle deleted successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid vehicle ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: You can only delete your own vehicle
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Vehicle not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete a vehicle from the driver profile
       tags:
       - Driver
   /instant-trips:
@@ -562,11 +1105,6 @@ paths:
       description: Allows a passenger to create an urgent trip request, paying an
         extra fee. The request is posted on a board for drivers to accept.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Instant Trip Request Body
         in: body
         name: trip_request
@@ -608,11 +1146,6 @@ paths:
       description: Allows a driver to accept a pending instant trip request. This
         is a first-come, first-served action.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Instant Trip Request ID
         in: path
         name: id
@@ -625,6 +1158,11 @@ paths:
           description: The newly created trip object
           schema:
             $ref: '#/definitions/models.TripSwagger'
+        "400":
+          description: Invalid request ID
+          schema:
+            additionalProperties: true
+            type: object
         "401":
           description: Unauthorized
           schema:
@@ -648,11 +1186,6 @@ paths:
       description: Allows drivers to see available instant trip requests. Can be filtered
         by vehicle_type.
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: Filter by vehicle type (motorcycle, car, suv)
         in: query
         name: vehicle_type
@@ -666,8 +1199,8 @@ paths:
             items:
               $ref: '#/definitions/models.InstantTripRequestSwagger'
             type: array
-        "401":
-          description: Unauthorized
+        "500":
+          description: Internal server error
           schema:
             additionalProperties: true
             type: object
@@ -692,8 +1225,41 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get all locations
       tags:
-      - Location
-  /reports:
+      - Locations
+  /locations/list:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve multiple locations by comma-separated IDs
+      parameters:
+      - description: Comma-separated location IDs (e.g. 1,2,3)
+        in: query
+        name: ids
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of locations
+          schema:
+            items:
+              $ref: '#/definitions/models.LocationSwagger'
+            type: array
+        "400":
+          description: Invalid query
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get multiple locations by IDs
+      tags:
+      - Locations
+  /report:
     post:
       consumes:
       - application/json
@@ -740,6 +1306,79 @@ paths:
       summary: Submit a report
       tags:
       - Reports
+  /reservation/{id}/boarding:
+    post:
+      description: When passenger confirms boarding, save the current time to Reservation.BoardingTime
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Boarding time recorded successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Reservation not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to update boarding time
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm passenger boarding time
+      tags:
+      - Trips
+  /reservations/history:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve all reservations related to the logged-in user (as passenger
+        or driver)
+      parameters:
+      - description: Filter by reservation status (e.g. confirmed, completed, cancelled)
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of user reservations
+          schema:
+            items:
+              $ref: '#/definitions/controllers.MyReservationResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get User Reservations
+      tags:
+      - Reservations
   /topup:
     post:
       consumes:
@@ -802,6 +1441,240 @@ paths:
       summary: Confirm Top-Up
       tags:
       - Wallet
+  /transactions/history:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve user's top-up and withdraw history
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of transactions
+          schema:
+            items:
+              $ref: '#/definitions/models.TransactionSwagger'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get Transaction History
+      tags:
+      - Wallet
+  /trips/{id}/rating:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to rate and comment on a driver after a trip
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Review Body
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.ReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Review submitted successfully
+          schema:
+            $ref: '#/definitions/dto.ReviewResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: Trip not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Could not submit review
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Submit a review for a driver
+      tags:
+      - Trips
+  /trips/book:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to search for an available trip that matches
+        their pickup/dropoff and join it.
+      parameters:
+      - description: Trip Search and Join Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.FindAndJoinTrip'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip matched and reservation created
+          schema:
+            $ref: '#/definitions/controllers.FindAndJoinTripResponse'
+        "400":
+          description: Invalid input or validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: No suitable trips found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Trip not available or insufficient balance
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Find and Join a Trip
+      tags:
+      - Trips
+      - Reservations
+  /trips/cancel/{id}:
+    post:
+      description: Allows a driver to cancel their trip. Refunds all passengers and
+        triggers emergency requests for confirmed bookings.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip cancelled successfully
+          schema:
+            $ref: '#/definitions/controllers.CancelTripResponse'
+        "400":
+          description: Invalid trip ID
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized action
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Trip not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Trip cannot be cancelled in its current state
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Cancel Trip
+      tags:
+      - Trips
+  /trips/cancel_reservation/{id}:
+    post:
+      description: Allows a passenger to cancel their reservation before trip starts.
+        May include penalty if too close to departure time.
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Cancellation result with refund info
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Invalid reservation ID
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized action
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Invalid reservation state or trip status
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Cancel Reservation
+      tags:
+      - Reservations
+  /trips/confirm/{id}/passenger:
+    post:
+      consumes:
+      - application/json
+      description: Allows a passenger to confirm arrival at their dropoff location
+        when close enough.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Current Location ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.LocationConfirmationByIDRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Arrival confirmed successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid request or location
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Invalid state or too far from destination
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Confirm Passenger Arrival
+      tags:
+      - Trips
   /trips/create:
     post:
       consumes:
@@ -844,7 +1717,144 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Create a new trip
       tags:
-      - Trip
+      - Trips
+  /trips/estimate:
+    post:
+      consumes:
+      - application/json
+      description: Calculates an estimated fare for a trip based on pickup, dropoff,
+        vehicle type, and seat count.
+      parameters:
+      - description: Trip Price Estimation Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.EstimateTripPriceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Estimated trip price details
+          schema:
+            $ref: '#/definitions/controllers.EstimateTripPriceSwagger'
+        "400":
+          description: Invalid input or validation failed
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Location not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Estimate Trip Price
+      tags:
+      - Trips
+  /trips/reservations/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Allows the driver to confirm or reject a pending reservation. Only
+        the assigned driver can perform this action.
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Driver Confirmation Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.DriverConfirmationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Reservation confirmation result
+          schema:
+            $ref: '#/definitions/controllers.ConfirmationResponse'
+        "400":
+          description: Invalid input or bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Reservation not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict or unauthorized action
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Confirm or Reject a Reservation
+      tags:
+      - Reservations
+  /trips/start/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Allows the driver to start a trip once it's ready to begin. Only
+        the assigned driver can start the trip.
+      parameters:
+      - description: Trip ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trip started successfully
+          schema:
+            $ref: '#/definitions/controllers.TripStatusResponse'
+        "400":
+          description: Invalid trip ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized - not the trip's driver
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Trip not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Trip cannot be started in its current state
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Start a Trip
+      tags:
+      - Trips
   /trips/view:
     get:
       description: Retrieves all trips with path, driver, vehicle, and reservations
@@ -864,7 +1874,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get all trips
       tags:
-      - Trip
+      - Trips
   /trips/view/{id}:
     get:
       consumes:
@@ -882,11 +1892,16 @@ paths:
         "200":
           description: Trip details
           schema:
-            $ref: '#/definitions/models.TripSwagger'
+            $ref: '#/definitions/controllers.TripDetailResponse'
         "400":
           description: Invalid trip ID
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Unauthorized access to this trip
+          schema:
+            additionalProperties: true
+            type: object
         "404":
           description: Trip not found
           schema:
@@ -897,7 +1912,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get trip by ID
       tags:
-      - Trip
+      - Trips
   /trips/view/status:
     get:
       consumes:
@@ -924,7 +1939,7 @@ paths:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get trips optionally filtered by status
       tags:
-      - Trip
+      - Trips
   /user/profile/edit:
     patch:
       consumes:
@@ -966,6 +1981,46 @@ paths:
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Update user profile
+      tags:
+      - User Profile
+  /user/profile/edit-picture:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a profile picture to Cloudinary and updates user's profile
+      parameters:
+      - description: Profile Picture
+        in: formData
+        name: profile_picture
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Profile picture updated successfully
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Profile picture is required
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "404":
+          description: User not found
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "500":
+          description: Failed to upload/update profile picture
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload user profile picture
       tags:
       - User Profile
   /withdraw:

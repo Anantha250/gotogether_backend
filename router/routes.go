@@ -29,9 +29,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Get("/info", Controller.Info)
 
-	app.Post("/User/register", func(c *fiber.Ctx) error {
-		return Controller.Register(c, db)
-	})
+	app.Post("/User/register", Controller.Register(db, cld))
 
 	app.Post("/User/login", func(c *fiber.Ctx) error {
 		return Controller.Login(c, db)
@@ -55,6 +53,10 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))
 
+	app.Get("/transactions/history", Middleware.JWT_Handler(), Controller.GetTransactionHistory(db))
+
+	app.Get("/reservations/history", Middleware.JWT_Handler(), Controller.GetMyReservations(db))
+
 	// app.Post("/pay/escrow", Middleware.JWT_Handler(), Controller.PayToEscrow(db))
 
 	// app.Post("/pay/release", Middleware.JWT_Handler(), Controller.ReleaseToDriver(db))
@@ -75,9 +77,15 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/apply-driver", Middleware.JWT_Handler(), Controller.ApplyDriver(db))
 
+	app.Post("/driver/linkbank", Middleware.JWT_Handler(), Controller.LinkBankAccount(db))
+
+	app.Delete("/driver/vehicles/:id", Middleware.JWT_Handler(), Controller.DeleteVehicle(db))
+
 	app.Get("/locations", Controller.GetAllLocations(db))
 
-	app.Get("/driver/vehicles", Middleware.JWT_Handler(), Controller.GetVehiclesByDriverID(db))
+	app.Get("/locations/list", Controller.GetLocationsByIDs(db))
+
+	app.Get("/driver/vehicles", Middleware.JWT_Handler(), Controller.GetMyVehicles(db))
 
 	trip := app.Group("/trips", Middleware.JWT_Handler())
 	{
@@ -85,6 +93,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		trip.Get("/view", Controller.GetALLTrips(db))
 		trip.Get("/view/status", Controller.GetTripsByStatus(db))
 		trip.Get("/view/:id", Controller.GetTripByID(db))
+		trip.Post("/estimate", Controller.EstimateTripPrice(db))
 		trip.Post("/book", Controller.FindAndJoinTrip(db))
 		trip.Post("/reservations/:id/confirm", Controller.ConfirmReservation(db))
 		trip.Post("/confirm/:id/passenger", Controller.PassengerConfirmArrival(db))
@@ -123,7 +132,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Get("/driver/history", Middleware.JWT_Handler(), Controller.GetDriverTripHistory(db))
 
-	app.Post("/driver/AddVehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
+	app.Post("/driver/addVehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
 
 	app.Post("/report", Middleware.JWT_Handler(), Controller.Report(db))
 
