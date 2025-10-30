@@ -29,9 +29,7 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Get("/info", Controller.Info)
 
-	app.Post("/User/register", func(c *fiber.Ctx) error {
-		return Controller.Register(c, db)
-	})
+	app.Post("/User/register", Controller.Register(db, cld))
 
 	app.Post("/User/login", func(c *fiber.Ctx) error {
 		return Controller.Login(c, db)

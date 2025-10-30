@@ -20,72 +20,110 @@ import (
 	"gorm.io/gorm"
 )
 
-// @Summary      Login user
-// @Description  Authenticate user and return JWT token
+// @Summary      Register user
+// @Description  Register a new user with optional profile picture
 // @Tags         Auth
-// @Accept       json
+// @Accept       multipart/form-data
 // @Produce      json
-// @Param        body body models.RegisterRequest true "Login Body"
-// @Success      200 {object} map[string]string "User logged in successfully"
+// @Param        name formData string true "User name"
+// @Param        email formData string true "User email"
+// @Param        password formData string true "User password"
+// @Param        confirm_password formData string true "Confirm password"
+// @Param        phone formData string true "Phone number"
+// @Param        birthdate formData string true "Birthdate (YYYY-MM-DD)"
+// @Param        gender formData string true "Gender (male/female/other)"
+// @Param        profile_picture formData file false "Profile picture"
+// @Success      201 {object} map[string]string "User registered successfully"
 // @Failure      400 {object} ErrorResponse "Invalid request payload"
-// @Failure      401 {object} ErrorResponse "Invalid email or password"
+// @Failure      409 {object} ErrorResponse "Email already exists"
 // @Router       /User/register [post]
-func Register(c *fiber.Ctx, db *gorm.DB) error {
-	req := &models.RegisterRequest{}
-	if err := c.BodyParser(req); err != nil {
-		return c.Status(400).JSON(ErrorResponse{Message: "Invalid request payload"})
-	}
-
-	if req.Email == "" || req.Password == "" || req.Name == "" {
-		return c.Status(400).JSON(ErrorResponse{Message: "All fields are required"})
-	}
-
-	if !strings.HasSuffix(req.Email, "@kmitl.ac.th") {
-		return c.Status(400).JSON(ErrorResponse{Message: "Email invalid, must be KMITL email"})
-	}
-
-	if req.Password != req.ConfirmPassword {
-		return c.Status(400).JSON(ErrorResponse{Message: "Passwords do not match"})
-	}
-
-	if len(req.Password) < 6 {
-		return c.Status(400).JSON(ErrorResponse{Message: "Password must be at least 6 characters"})
-	}
-
-	if len(req.Phone) < 10 {
-		return c.Status(400).JSON(ErrorResponse{Message: "Phone number must be at least 10 digits"})
-	}
-
-	if _, err := time.Parse("2006-01-02", req.Birthdate); err != nil {
-		return c.Status(400).JSON(ErrorResponse{Message: "Invalid birthdate format, must be YYYY-MM-DD"})
-	}
-
-	if req.Gender != "male" && req.Gender != "female" && req.Gender != "other" {
-		return c.Status(400).JSON(ErrorResponse{Message: "Gender must be male, female, or other"})
-	}
-
-	err := CreateUser(db, &models.User{
-		Email:     req.Email,
-		Password:  req.Password,
-		Name:      req.Name,
-		Role:      models.RoleUser,
-		Phone:     req.Phone,
-		Birthdate: req.Birthdate,
-		Gender:    req.Gender,
-	})
-	
-	if err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return c.Status(409).JSON(ErrorResponse{Message: "Email already exists"})
+func Register(db *gorm.DB, cld *cloudinary.Cloudinary) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		req := &models.RegisterRequest{}
+		if err := c.BodyParser(req); err != nil {
+			return c.Status(400).JSON(ErrorResponse{Message: "Invalid request payload"})
 		}
-		return c.Status(500).JSON(ErrorResponse{Message: err.Error()})
+
+		if req.Email == "" || req.Password == "" || req.Name == "" {
+			return c.Status(400).JSON(ErrorResponse{Message: "All fields are required"})
+		}
+
+		if !strings.HasSuffix(req.Email, "@kmitl.ac.th") {
+			return c.Status(400).JSON(ErrorResponse{Message: "Email invalid, must be KMITL email"})
+		}
+
+		if req.Password != req.ConfirmPassword {
+			return c.Status(400).JSON(ErrorResponse{Message: "Passwords do not match"})
+		}
+
+		if len(req.Password) < 6 {
+			return c.Status(400).JSON(ErrorResponse{Message: "Password must be at least 6 characters"})
+		}
+
+		if len(req.Phone) < 10 {
+			return c.Status(400).JSON(ErrorResponse{Message: "Phone number must be at least 10 digits"})
+		}
+
+		if _, err := time.Parse("2006-01-02", req.Birthdate); err != nil {
+			return c.Status(400).JSON(ErrorResponse{Message: "Invalid birthdate format, must be YYYY-MM-DD"})
+		}
+
+		if req.Gender != "male" && req.Gender != "female" && req.Gender != "other" {
+			return c.Status(400).JSON(ErrorResponse{Message: "Gender must be male, female, or other"})
+		}
+
+		// Handle profile picture upload if provided
+		var profilePictureURL string
+		file, err := c.FormFile("profile_picture")
+		if err == nil && file != nil {
+			// File was provided, upload to Cloudinary
+			f, err := file.Open()
+			if err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{Message: "Failed to read profile picture"})
+			}
+			defer f.Close()
+
+			// Upload to Cloudinary
+			resp, err := cld.Upload.Upload(c.Context(), f, uploader.UploadParams{
+				PublicID:  fmt.Sprintf("user_registration_%s_%d", req.Email, time.Now().Unix()),
+				Folder:    "profile_pictures",
+				Overwrite: api.Bool(true),
+			})
+			if err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{Message: "Failed to upload profile picture"})
+			}
+			profilePictureURL = resp.SecureURL
+		}
+
+		// Create user with profile picture URL
+		err = CreateUser(db, &models.User{
+			Email:          req.Email,
+			Password:       req.Password,
+			Name:           req.Name,
+			Role:           models.RoleUser,
+			Phone:          req.Phone,
+			Birthdate:      req.Birthdate,
+			Gender:         req.Gender,
+			ProfilePicture: profilePictureURL,
+		})
+
+		if err != nil {
+			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				return c.Status(409).JSON(ErrorResponse{Message: "Email already exists"})
+			}
+			return c.Status(500).JSON(ErrorResponse{Message: err.Error()})
+		}
+
+		response := fiber.Map{
+			"message": "User registered successfully",
+		}
+		if profilePictureURL != "" {
+			response["profile_picture"] = profilePictureURL
+		}
+
+		return c.Status(201).JSON(response)
 	}
-
-	return c.Status(201).JSON(fiber.Map{
-		"message": "User registered successfully",
-	})
 }
-
 
 // @Summary      Login User
 // @Description  Authenticate user and return JWT token
@@ -164,8 +202,8 @@ func Profile(c *fiber.Ctx, db *gorm.DB) error {
 		"balance":         selected_user.Balance,
 		"role":            selected_user.Role,
 		"profile_picture": selected_user.ProfilePicture,
-		"gender": 	   selected_user.Gender,
-		"phone": 	   selected_user.Phone,
+		"gender":          selected_user.Gender,
+		"phone":           selected_user.Phone,
 	})
 }
 
