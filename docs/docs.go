@@ -2585,6 +2585,9 @@ const docTemplate = `{
                 "trip_id": {
                     "type": "integer"
                 },
+                "trip_status": {
+                    "type": "string"
+                },
                 "trip_type": {
                     "type": "string"
                 },

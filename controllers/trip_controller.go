@@ -147,6 +147,8 @@ type MyReservationResponse struct {
 	PickupLocation  *models.LocationSwagger      `json:"pickup_location,omitempty"`
 	DropoffLocation *models.LocationSwagger      `json:"dropoff_location,omitempty"`
 	TripType        string                       `json:"trip_type"`
+
+	TripStatus      string                       `json:"trip_status"`
 }
 
 // CreateTrip godoc
@@ -673,6 +675,7 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 		var reservations []models.Reservation
 
 		query := db.
+			Preload("Trip").
 			Preload("Trip.Driver").
 			Preload("Trip.DriverVehicle").
 			Preload("PickupLocation").
@@ -707,6 +710,8 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 
 				PassengerProfile:   r.Passenger.ProfilePicture,
 				DriverProfile:      r.Trip.Driver.ProfilePicture,
+
+				TripStatus:         r.Trip.Status,
 			}
 
 			if r.Passenger.ID != 0 {
