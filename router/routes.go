@@ -138,6 +138,8 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/reservation/:id/boarding", Middleware.JWT_Handler(), Controller.Boarding(db))
 
+	app.Get("/driver/bank-account", Middleware.JWT_Handler(), Controller.GetBankAccount(db))
+
 	emergencyGroup := app.Group("/emergency-requests", Middleware.JWT_Handler())
 	emergencyGroup.Post("/:id/accept-active/:trip_id", Controller.AcceptActiveEmergencyRequest(db))
 	emergencyGroup.Post("/:id/accept-historical", Controller.AcceptHistoricalEmergencyRequest(db))

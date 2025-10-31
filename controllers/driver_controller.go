@@ -37,8 +37,8 @@ type AddVehicleRequest struct {
 }
 
 type ApplyDriverResponse struct {
-	Message string        `json:"message"`
-	Role    string        `json:"role"`
+	Message string               `json:"message"`
+	Role    string               `json:"role"`
 	Driver  models.DriverSwagger `json:"driver"`
 }
 
@@ -48,7 +48,6 @@ type LinkBankAccountRequest struct {
 	BankName          string `json:"bank_name" validate:"required" example:"SCB"`
 	BankCode          string `json:"bank_code" example:"014"`
 }
-
 
 // @Summary      Apply to become a driver
 // @Description  Create a driver profile with driving license image and register a vehicle
@@ -118,7 +117,7 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 			}
 
 			driver := models.Driver{
-				UserID:            userID,
+				UserID:             userID,
 				DrivingLicensePath: savePath,
 			}
 			if err := tx.Create(&driver).Error; err != nil {
@@ -126,14 +125,14 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 			}
 
 			vehicle := models.DriverVehicle{
-				DriverID:     driver.ID,
-				VehicleType:  vehicleType,
-				ModelVehicle: modelVehicle,
-				LicensePlate: licensePlate,
-				Seats:        seats,
-				Description:  description,
+				DriverID:           driver.ID,
+				VehicleType:        vehicleType,
+				ModelVehicle:       modelVehicle,
+				LicensePlate:       licensePlate,
+				Seats:              seats,
+				Description:        description,
 				DrivingLicensePath: savePath,
-				IsActive:     false,
+				IsActive:           false,
 			}
 			if err := tx.Create(&vehicle).Error; err != nil {
 				return errors.New("failed to create vehicle profile, license plate might already exist")
@@ -161,15 +160,13 @@ func ApplyDriver(db *gorm.DB) fiber.Handler {
 			"message": "Driver application successful!",
 			"role":    user.Role,
 			"driver": fiber.Map{
-				"id":                   driverData.ID,
-				"user_id":              driverData.UserID,
-				"vehicles":             driverData.Vehicles,
+				"id":       driverData.ID,
+				"user_id":  driverData.UserID,
+				"vehicles": driverData.Vehicles,
 			},
 		})
 	}
 }
-
-
 
 // @Summary Add a new vehicle (with license image)
 // @Description Add a new vehicle to driver profile and upload driving license image for that vehicle
@@ -212,7 +209,7 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		if err != nil {
 			return c.Status(400).JSON(fiber.Map{"error": "Driving license image is required"})
 		}
-		
+
 		var existingVehicle models.DriverVehicle
 		err = db.Where("driver_id = ? AND LOWER(license_plate) = LOWER(?)", driver.ID, licensePlate).
 			First(&existingVehicle).Error
@@ -224,7 +221,6 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 			return c.Status(500).JSON(fiber.Map{"error": "Failed to check existing vehicles"})
 		}
 
-		
 		ext := strings.ToLower(filepath.Ext(file.Filename))
 		if ext != ".jpg" && ext != ".jpeg" && ext != ".png" {
 			return c.Status(400).JSON(fiber.Map{"error": "Invalid file type, only JPG/PNG allowed"})
@@ -238,14 +234,14 @@ func AddVehicle(db *gorm.DB) fiber.Handler {
 		}
 
 		newVehicle := models.DriverVehicle{
-			DriverID:          driver.ID,
-			VehicleType:       vehicleType,
-			ModelVehicle:      modelVehicle,
-			LicensePlate:      licensePlate,
-			Seats:             seats,
-			Description:       description,
+			DriverID:           driver.ID,
+			VehicleType:        vehicleType,
+			ModelVehicle:       modelVehicle,
+			LicensePlate:       licensePlate,
+			Seats:              seats,
+			Description:        description,
 			DrivingLicensePath: savePath,
-			IsActive:          false,
+			IsActive:           false,
 		}
 
 		if err := db.Create(&newVehicle).Error; err != nil {
@@ -294,15 +290,15 @@ func GetMyVehicles(db *gorm.DB) fiber.Handler {
 		result := make([]models.DriverVehicleSwagger, len(vehicles))
 		for i, v := range vehicles {
 			result[i] = models.DriverVehicleSwagger{
-				ID:                v.ID,
-				DriverID:          v.DriverID,
-				VehicleType:       v.VehicleType,
-				ModelVehicle:      v.ModelVehicle,
-				LicensePlate:      v.LicensePlate,
-				Seats:             v.Seats,
-				Description:       v.Description,
+				ID:                 v.ID,
+				DriverID:           v.DriverID,
+				VehicleType:        v.VehicleType,
+				ModelVehicle:       v.ModelVehicle,
+				LicensePlate:       v.LicensePlate,
+				Seats:              v.Seats,
+				Description:        v.Description,
 				DrivingLicensePath: v.DrivingLicensePath,
-				IsActive:          v.IsActive,
+				IsActive:           v.IsActive,
 			}
 		}
 
@@ -358,10 +354,6 @@ func DeleteVehicle(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
-
-
-
 // @Summary      Get driver trip history
 // @Description  Allows an authenticated driver to fetch their trip history, including reservations and reviews.
 // @Tags         Driver
@@ -393,10 +385,10 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 		if err := db.
 			Preload("Driver").
 			Preload("DriverVehicle").
-			Preload("Path").
+			Preload("Path.Locations").
 			Preload("Reservations").
 			Where("driver_id = ? AND status IN ?", userID, []string{"completed", "cancelled"}).
-			Order("created_at desc").
+			Order("scheduled_start_time desc").
 			Find(&trips).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch driver trip history"})
 		}
@@ -441,11 +433,20 @@ func GetDriverTripHistory(db *gorm.DB) fiber.Handler {
 				})
 			}
 
+			var pathLocations []dto.PathLocationResponse
+			for _, loc := range trip.Path.Locations {
+				pathLocations = append(pathLocations, dto.PathLocationResponse{
+					Name: loc.Name,
+					Lat:  loc.Lat,
+					Lng:  loc.Lng,
+				})
+			}
+
 			resp := dto.DriverTripResponse{
-				TripID:   trip.ID,
-				Status:   trip.Status,
-				PathName: trip.Path.Name,
-				Capacity: trip.Capacity,
+				TripID:        trip.ID,
+				Status:        trip.Status,
+				PathLocations: pathLocations,
+				Capacity:      trip.Capacity,
 				Driver: dto.UserResponse{
 					Name:           trip.Driver.Name,
 					ProfilePicture: trip.Driver.ProfilePicture,
@@ -532,6 +533,47 @@ func LinkBankAccount(db *gorm.DB) fiber.Handler {
 			"message":        "Bank account linked successfully",
 			"bank_name":      driver.BankName,
 			"account_number": driver.BankAccountNumber,
+		})
+	}
+}
+
+// @Summary      Get Bank Account
+// @Description  Retrieves the linked bank account information of the authenticated driver
+// @Tags         Driver
+// @Produce      json
+// @Success      200 {object} map[string]string "Bank account information retrieved successfully"
+// @Failure      403 {object} map[string]string "Access denied: not a driver"
+// @Failure      404 {object} map[string]string "User or driver not found"
+// @Router       /driver/bank-account [get]
+func GetBankAccount(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+
+		var user models.User
+		if err := db.First(&user, userID).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "User not found",
+			})
+		}
+
+		if user.Role != "driver" {
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": "Access denied: not a driver",
+			})
+		}
+
+		var driver models.Driver
+		if err := db.Where("user_id = ?", userID).First(&driver).Error; err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "Driver not found",
+			})
+		}
+
+		return c.JSON(fiber.Map{
+			"bank_account_name":   driver.BankAccountName,
+			"bank_account_number": driver.BankAccountNumber,
+			"bank_name":           driver.BankName,
+			"bank_code":           driver.BankCode,
 		})
 	}
 }
