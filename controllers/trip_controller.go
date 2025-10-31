@@ -1313,6 +1313,17 @@ func GetMyPaths(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// @Summary Cancel Reservation
+// @Description Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.
+// @Tags Reservations
+// @Produce json
+// @Param id path int true "Reservation ID"
+// @Success 200 {object} map[string]interface{} "Cancellation result with refund info"
+// @Failure 400 {object} map[string]interface{} "Invalid reservation ID"
+// @Failure 401 {object} map[string]interface{} "Unauthorized action"
+// @Failure 404 {object} map[string]interface{} "Reservation not found"
+// @Failure 409 {object} map[string]interface{} "Invalid reservation state or trip status"
+// @Router /trips/cancel_reservation/{id} [post]
 func CancelReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerUserID := c.Locals("user_id").(uint)
