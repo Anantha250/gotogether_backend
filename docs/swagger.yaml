@@ -347,19 +347,6 @@ definitions:
       message:
         type: string
     type: object
-  dto.NotificationResponse:
-    properties:
-      id:
-        type: integer
-      reservation_id:
-        type: integer
-      title:
-        type: string
-      type:
-        type: string
-      user_id:
-        type: integer
-    type: object
   dto.ReviewResponse:
     properties:
       comment:
@@ -1325,33 +1312,6 @@ paths:
       summary: Get multiple locations by IDs
       tags:
       - Locations
-  /notifications/my:
-    get:
-      description: Retrieves all notifications belonging to the authenticated user.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/dto.NotificationResponse'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Failed to fetch notifications
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: Get my notifications
-      tags:
-      - Notifications
   /report:
     post:
       consumes:
