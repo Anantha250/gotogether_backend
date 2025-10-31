@@ -27,9 +27,9 @@ func GetNotifications(db *gorm.DB) fiber.Handler {
 func CreateNotification(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		type Request struct {
-			Title  string `json:"title"`
-			Type   string `json:"type"`
-			TripID uint   `json:"trip_id,omitempty"`
+			Title         string `json:"title"`
+			Type          string `json:"type"`
+			ReservationID uint   `json:"reservation_id,omitempty"`
 		}
 		userID := c.Locals("user_id").(uint)
 		var req Request
@@ -37,7 +37,7 @@ func CreateNotification(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid request " + err.Error()})
 		}
 
-		notification := services.CreateNotification(userID, req.Title, req.Type, &req.TripID)
+		notification := services.CreateNotification(userID, req.Title, req.Type, &req.ReservationID)
 		if err := services.SaveNotification(db, notification); err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to create notification"})
 		}

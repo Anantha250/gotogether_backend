@@ -3,6 +3,7 @@ package controllers
 import (
 	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
+	"Softdev_Backend/services"
 	"errors"
 	"fmt"
 	"os"
@@ -87,10 +88,10 @@ type EstimateTripPriceSwagger struct {
 }
 
 type TripStatusDetail struct {
-	ID                  uint      `json:"id" example:"15"`
-	Status              string    `json:"status" example:"in_progress"`
-	DriverID            uint      `json:"driver_id" example:"3"`
-	ScheduledStartTime  time.Time `json:"scheduled_start_time" example:"2025-10-11T14:30:00Z"`
+	ID                 uint      `json:"id" example:"15"`
+	Status             string    `json:"status" example:"in_progress"`
+	DriverID           uint      `json:"driver_id" example:"3"`
+	ScheduledStartTime time.Time `json:"scheduled_start_time" example:"2025-10-11T14:30:00Z"`
 }
 
 type TripStatusResponse struct {
@@ -105,45 +106,43 @@ type CancelTripResponse struct {
 }
 
 type TripDetailResponse struct {
-	ID                 uint                           `json:"id"`
-	Driver             *models.UserSwagger            `json:"driver"`
-	Path               *models.PathSwagger            `json:"path"`
-	DriverVehicle      *models.DriverVehicleSwagger   `json:"driver_vehicle"`
-	Amount             float64                        `json:"amount"`
-	Status             string                         `json:"status"`
-	CarType            string                         `json:"car_type"`
-	Capacity           int                            `json:"capacity"`
-	DistanceKm         float64                        `json:"distance_km"`
-	DurationSec        int                            `json:"duration_sec"`
-	ScheduledStartTime time.Time                      `json:"scheduled_start_time"`
+	ID                 uint                         `json:"id"`
+	Driver             *models.UserSwagger          `json:"driver"`
+	Path               *models.PathSwagger          `json:"path"`
+	DriverVehicle      *models.DriverVehicleSwagger `json:"driver_vehicle"`
+	Amount             float64                      `json:"amount"`
+	Status             string                       `json:"status"`
+	CarType            string                       `json:"car_type"`
+	Capacity           int                          `json:"capacity"`
+	DistanceKm         float64                      `json:"distance_km"`
+	DurationSec        int                          `json:"duration_sec"`
+	ScheduledStartTime time.Time                    `json:"scheduled_start_time"`
 	Reservations       []struct {
 		models.ReservationSwagger
 		PickupLocationID  uint `json:"pickup_location_id"`
 		DropoffLocationID uint `json:"dropoff_location_id"`
 	} `json:"reservations"`
-	TripType           string                   `json:"trip_type"`
+	TripType string `json:"trip_type"`
 }
 
 type MyReservationResponse struct {
-    ID                 uint                        `json:"id"`
-    TripID             uint                        `json:"trip_id"`
-    Status             string                      `json:"status"`
-    EscrowStatus       string                      `json:"escrow_status"`
-    Seats              int                         `json:"seats"`
-    Amount             float64                     `json:"amount"`
-    ScheduledStartTime *time.Time                  `json:"scheduled_start_time,omitempty"`
-    PickupLocationID   uint                        `json:"pickup_location_id"`
-    DropoffLocationID  uint                        `json:"dropoff_location_id"`
+	ID                 uint       `json:"id"`
+	TripID             uint       `json:"trip_id"`
+	Status             string     `json:"status"`
+	EscrowStatus       string     `json:"escrow_status"`
+	Seats              int        `json:"seats"`
+	Amount             float64    `json:"amount"`
+	ScheduledStartTime *time.Time `json:"scheduled_start_time,omitempty"`
+	PickupLocationID   uint       `json:"pickup_location_id"`
+	DropoffLocationID  uint       `json:"dropoff_location_id"`
 
-    Passenger          *models.UserSwagger         `json:"passenger,omitempty"`
-    Driver             *models.UserSwagger         `json:"driver,omitempty"`
-    Vehicle            *models.DriverVehicleSwagger `json:"vehicle,omitempty"`
-    PickupLocation     *models.LocationSwagger     `json:"pickup_location,omitempty"`
-    DropoffLocation    *models.LocationSwagger     `json:"dropoff_location,omitempty"`
-	TripType           string                      `json:"trip_type"`
+	Passenger       *models.UserSwagger          `json:"passenger,omitempty"`
+	Driver          *models.UserSwagger          `json:"driver,omitempty"`
+	Vehicle         *models.DriverVehicleSwagger `json:"vehicle,omitempty"`
+	PickupLocation  *models.LocationSwagger      `json:"pickup_location,omitempty"`
+	DropoffLocation *models.LocationSwagger      `json:"dropoff_location,omitempty"`
+	TripType        string                       `json:"trip_type"`
 }
-
-
 
 // CreateTrip godoc
 // @Summary      Create a new trip
@@ -261,12 +260,12 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 				ratePerKm = 15.0
 			}
 
-			amount := distance * ratePerKm + 20
+			amount := distance*ratePerKm + 20
 
 			trip = models.Trip{
 				DriverID:           userID,
 				PathID:             newPath.ID,
-				DriverVehicleID: selectedVehicle.ID,
+				DriverVehicleID:    selectedVehicle.ID,
 				CarType:            selectedVehicle.VehicleType,
 				Capacity:           tripCapacity,
 				Amount:             math.Round(amount*100) / 100,
@@ -317,16 +316,16 @@ func CreateTrip(db *gorm.DB) fiber.Handler {
 // Helper functions to map models to Swagger structs
 
 func mapUserToSwagger(u *models.User) *models.UserSwagger {
-    if u == nil || u.ID == 0 {
-        return nil
-    }
-    return &models.UserSwagger{
-        ID:      u.ID,
-        Name:    u.Name,
-        Email:   u.Email,
-        Balance: float64(u.Balance),
-        Role:    string(u.Role),
-    }
+	if u == nil || u.ID == 0 {
+		return nil
+	}
+	return &models.UserSwagger{
+		ID:      u.ID,
+		Name:    u.Name,
+		Email:   u.Email,
+		Balance: float64(u.Balance),
+		Role:    string(u.Role),
+	}
 }
 
 func mapLocationsToSwagger(locs []*models.Location) []models.LocationSwagger {
@@ -362,7 +361,6 @@ func mapDriverVehicleToSwagger(dv *models.DriverVehicle) *models.DriverVehicleSw
 		DriverID:     dv.DriverID,
 	}
 }
-
 
 func mapReservationsToSwagger(reservations []models.Reservation) []models.ReservationSwagger {
 	if len(reservations) == 0 {
@@ -403,11 +401,10 @@ func mapReservationsToSwagger(reservations []models.Reservation) []models.Reserv
 	return result
 }
 
-
 func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 	return models.TripSwagger{
-		ID:                 trip.ID,
-		Driver:             mapUserToSwagger(&trip.Driver),
+		ID:     trip.ID,
+		Driver: mapUserToSwagger(&trip.Driver),
 		Path: &models.PathSwagger{
 			ID:        trip.Path.ID,
 			Name:      trip.Path.Name,
@@ -426,7 +423,6 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 	}
 }
 
-
 // GetAllLocations godoc
 // @Summary      Get all locations
 // @Description  Retrieves a list of all available locations
@@ -436,15 +432,14 @@ func MapTripToSwagger(trip models.Trip) models.TripSwagger {
 // @Failure      500  {object}  ErrorResponse          "Internal server error"
 // @Router       /locations [get]
 func GetAllLocations(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        var locations []*models.Location
-        if err := db.Find(&locations).Error; err != nil {
-            return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve locations"})
-        }
-        return c.JSON(mapLocationsToSwagger(locations))
-    }
+	return func(c *fiber.Ctx) error {
+		var locations []*models.Location
+		if err := db.Find(&locations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve locations"})
+		}
+		return c.JSON(mapLocationsToSwagger(locations))
+	}
 }
-
 
 // GetAllTrips godoc
 // @Summary      Get all trips
@@ -475,7 +470,6 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 		return c.JSON(tripsSwagger)
 	}
 }
-
 
 // GetTripByID godoc
 // @Summary      Get trip by ID
@@ -545,7 +539,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			DistanceKm:         tripSwagger.DistanceKm,
 			DurationSec:        tripSwagger.DurationSec,
 			ScheduledStartTime: tripSwagger.ScheduledStartTime,
-			TripType:          tripSwagger.TripType,
+			TripType:           tripSwagger.TripType,
 		}
 
 		for i, r := range trip.Reservations {
@@ -593,9 +587,6 @@ func GetLocationsByIDs(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
-
-
 // GetTripsByStatus godoc
 // @Summary      Get trips optionally filtered by status
 // @Description  Retrieve trips, optionally filtered by status (e.g., available, completed)
@@ -630,7 +621,7 @@ func GetTripsByStatus(db *gorm.DB) fiber.Handler {
 		if err := query.Distinct().Find(&trips).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error"})
 		}
-		
+
 		swaggerTrips := make([]models.TripSwagger, len(trips))
 		for i, t := range trips {
 			swaggerTrips[i] = MapTripToSwagger(t)
@@ -656,7 +647,6 @@ func GetReservationsByTripID(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
 // @Summary      Get User Reservations
 // @Description  Retrieve all reservations related to the logged-in user (as passenger or driver)
 // @Tags         Reservations
@@ -668,93 +658,91 @@ func GetReservationsByTripID(db *gorm.DB) fiber.Handler {
 // @Failure      500 {object} map[string]string "Internal server error"
 // @Router       /reservations/history [get]
 func GetMyReservations(db *gorm.DB) fiber.Handler {
-    return func(c *fiber.Ctx) error {
-        userID := c.Locals("user_id").(uint)
-        status := c.Query("status")
+	return func(c *fiber.Ctx) error {
+		userID := c.Locals("user_id").(uint)
+		status := c.Query("status")
 
-        var reservations []models.Reservation
+		var reservations []models.Reservation
 
-        query := db.
-            Preload("Trip.Driver").
-            Preload("Trip.DriverVehicle").
-            Preload("PickupLocation").
-            Preload("DropoffLocation").
-            Preload("Passenger").
-            Joins("JOIN trips ON trips.id = reservations.trip_id").
-            Where("reservations.passenger_id = ? OR trips.driver_id = ?", userID, userID)
+		query := db.
+			Preload("Trip.Driver").
+			Preload("Trip.DriverVehicle").
+			Preload("PickupLocation").
+			Preload("DropoffLocation").
+			Preload("Passenger").
+			Joins("JOIN trips ON trips.id = reservations.trip_id").
+			Where("reservations.passenger_id = ? OR trips.driver_id = ?", userID, userID)
 
-        if status != "" {
-            query = query.Where("reservations.status = ?", status)
-        }
+		if status != "" {
+			query = query.Where("reservations.status = ?", status)
+		}
 
-        if err := query.Order("reservations.created_at DESC").Find(&reservations).Error; err != nil {
-            return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-                "error": "Failed to load reservations",
-            })
-        }
+		if err := query.Order("reservations.created_at DESC").Find(&reservations).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "Failed to load reservations",
+			})
+		}
 
-        result := make([]MyReservationResponse, len(reservations))
-        for i, r := range reservations {
-            res := MyReservationResponse{
-                ID:                 r.ID,
-                TripID:             r.TripID,
-                Status:             r.Status,
-                EscrowStatus:       r.EscrowStatus,
-                Seats:              r.Seats,
-                Amount:             r.Amount,
-                ScheduledStartTime: &r.Trip.ScheduledStartTime,
-                PickupLocationID:   r.PickupLocationID,
-                DropoffLocationID:  r.DropoffLocationID,
+		result := make([]MyReservationResponse, len(reservations))
+		for i, r := range reservations {
+			res := MyReservationResponse{
+				ID:                 r.ID,
+				TripID:             r.TripID,
+				Status:             r.Status,
+				EscrowStatus:       r.EscrowStatus,
+				Seats:              r.Seats,
+				Amount:             r.Amount,
+				ScheduledStartTime: &r.Trip.ScheduledStartTime,
+				PickupLocationID:   r.PickupLocationID,
+				DropoffLocationID:  r.DropoffLocationID,
 				TripType:           r.Trip.TripType,
-            }
+			}
 
-            if r.Passenger.ID != 0 {
-                res.Passenger = &models.UserSwagger{
-                    ID:    r.Passenger.ID,
-                    Name:  r.Passenger.Name,
-                    Email: r.Passenger.Email,
-                }
-            }
+			if r.Passenger.ID != 0 {
+				res.Passenger = &models.UserSwagger{
+					ID:    r.Passenger.ID,
+					Name:  r.Passenger.Name,
+					Email: r.Passenger.Email,
+				}
+			}
 
-            if r.Trip.Driver.ID != 0 {
-                res.Driver = &models.UserSwagger{
-                    ID:    r.Trip.Driver.ID,
-                    Name:  r.Trip.Driver.Name,
-                    Email: r.Trip.Driver.Email,
-                }
-            }
+			if r.Trip.Driver.ID != 0 {
+				res.Driver = &models.UserSwagger{
+					ID:    r.Trip.Driver.ID,
+					Name:  r.Trip.Driver.Name,
+					Email: r.Trip.Driver.Email,
+				}
+			}
 
-            if r.Trip.DriverVehicle.ID != 0 {
-                res.Vehicle = &models.DriverVehicleSwagger{
-                    ID:           r.Trip.DriverVehicle.ID,
-                    VehicleType:  r.Trip.DriverVehicle.VehicleType,
-                    ModelVehicle: r.Trip.DriverVehicle.ModelVehicle,
-                    LicensePlate: r.Trip.DriverVehicle.LicensePlate,
-                    Seats:        r.Trip.DriverVehicle.Seats,
-                }
-            }
+			if r.Trip.DriverVehicle.ID != 0 {
+				res.Vehicle = &models.DriverVehicleSwagger{
+					ID:           r.Trip.DriverVehicle.ID,
+					VehicleType:  r.Trip.DriverVehicle.VehicleType,
+					ModelVehicle: r.Trip.DriverVehicle.ModelVehicle,
+					LicensePlate: r.Trip.DriverVehicle.LicensePlate,
+					Seats:        r.Trip.DriverVehicle.Seats,
+				}
+			}
 
-            res.PickupLocation = &models.LocationSwagger{
-                ID:   r.PickupLocation.ID,
-                Name: r.PickupLocation.Name,
-                Lat:  r.PickupLocation.Lat,
-                Lng:  r.PickupLocation.Lng,
-            }
-            res.DropoffLocation = &models.LocationSwagger{
-                ID:   r.DropoffLocation.ID,
-                Name: r.DropoffLocation.Name,
-                Lat:  r.DropoffLocation.Lat,
-                Lng:  r.DropoffLocation.Lng,
-            }
+			res.PickupLocation = &models.LocationSwagger{
+				ID:   r.PickupLocation.ID,
+				Name: r.PickupLocation.Name,
+				Lat:  r.PickupLocation.Lat,
+				Lng:  r.PickupLocation.Lng,
+			}
+			res.DropoffLocation = &models.LocationSwagger{
+				ID:   r.DropoffLocation.ID,
+				Name: r.DropoffLocation.Name,
+				Lat:  r.DropoffLocation.Lat,
+				Lng:  r.DropoffLocation.Lng,
+			}
 
-            result[i] = res
-        }
+			result[i] = res
+		}
 
-        return c.JSON(result)
-    }
+		return c.JSON(result)
+	}
 }
-
-
 
 // @Summary      Estimate Trip Price
 // @Description  Calculates an estimated fare for a trip based on pickup, dropoff, vehicle type, and seat count.
@@ -818,7 +806,6 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
-
 
 // @Summary      Find and Join a Trip
 // @Description  Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.
@@ -941,6 +928,12 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			}
 			createdReservation = reservation
 
+			if err := services.SendNotification(tx, tripToBook.DriverID,
+				fmt.Sprintf("New reservation request from passenger %d for trip %d", passengerID,
+					tripToBook.ID), "confirmation", &createdReservation.ID); err != nil {
+				return errors.New("failed to send notification to driver")
+			}
+
 			tripToBook.Capacity -= req.SeatsRequired
 			if tripToBook.Capacity <= 0 {
 				tripToBook.Status = "booked"
@@ -962,13 +955,13 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		resp := FindAndJoinTripResponse{
 			Message: "Successfully found a trip! Waiting for driver confirmation.",
 			Reservation: models.ReservationSwagger{
-				ID:              fullReservation.ID,
-				TripID:          fullReservation.TripID,
-				PassengerID:     fullReservation.PassengerID,
-				Status:          fullReservation.Status,
-				Seats:           fullReservation.Seats,
-				Amount:          fullReservation.Amount,
-				EscrowStatus:    fullReservation.EscrowStatus,
+				ID:           fullReservation.ID,
+				TripID:       fullReservation.TripID,
+				PassengerID:  fullReservation.PassengerID,
+				Status:       fullReservation.Status,
+				Seats:        fullReservation.Seats,
+				Amount:       fullReservation.Amount,
+				EscrowStatus: fullReservation.EscrowStatus,
 				PickupLocation: models.LocationSwagger{
 					ID:   fullReservation.PickupLocation.ID,
 					Name: fullReservation.PickupLocation.Name,
@@ -987,8 +980,6 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
-
-
 
 // @Summary      Confirm or Reject a Reservation
 // @Description  Allows the driver to confirm or reject a pending reservation. Only the assigned driver can perform this action.
@@ -1065,6 +1056,12 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 				return errors.New("invalid action specified")
 			}
 
+			if err := services.SendNotification(tx, reservation.PassengerID,
+				fmt.Sprintf("Your reservation %d has been %s by the driver.", reservation.ID, reservation.Status),
+				"inform", &reservation.ID); err != nil {
+				return errors.New("failed to send notification to passenger")
+			}
+
 			if err := tx.Save(&reservation).Error; err != nil {
 				return errors.New("failed to update reservation status")
 			}
@@ -1090,16 +1087,15 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 		}
 
 		resp := ConfirmationResponse{
-			Message: fmt.Sprintf("Reservation %s successfully.", req.Action),
+			Message:       fmt.Sprintf("Reservation %s successfully.", req.Action),
 			ReservationID: reservationID,
-			Status: reservation.Status,
-			Action: req.Action,
+			Status:        reservation.Status,
+			Action:        req.Action,
 		}
 
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
-
 
 // @Summary      Start a Trip
 // @Description  Allows the driver to start a trip once it's ready to begin. Only the assigned driver can start the trip.
@@ -1166,9 +1162,9 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 		resp := TripStatusResponse{
 			Message: "Trip started successfully!",
 			Trip: TripStatusDetail{
-				ID:     updatedTrip.ID,
-				Status: updatedTrip.Status,
-				DriverID: updatedTrip.DriverID,
+				ID:                 updatedTrip.ID,
+				Status:             updatedTrip.Status,
+				DriverID:           updatedTrip.DriverID,
 				ScheduledStartTime: updatedTrip.ScheduledStartTime,
 			},
 		}
@@ -1176,7 +1172,6 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
-
 
 // @Summary      Confirm Passenger Arrival
 // @Description  Allows a passenger to confirm arrival at their dropoff location when close enough.
@@ -1268,7 +1263,6 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
-
 
 func GetMyPaths(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -1376,7 +1370,6 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
-
 
 // @Summary      Cancel Trip
 // @Description  Allows a driver to cancel their trip. Refunds all passengers and triggers emergency requests for confirmed bookings.
@@ -1489,8 +1482,6 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
-
 func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		latStr := c.Query("lat")
@@ -1503,7 +1494,7 @@ func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {
 		if errLat != nil || errLng != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid latitude or longitude"})
 		}
-		
+
 		nearestLocation, err := FindNearestLocation(db, lat, lng)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -1518,8 +1509,6 @@ func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
-
-
 
 func Haversine(lat1, lon1, lat2, lon2 float64) float64 {
 	const R = 6371.0 // รัศมีโลก (กม.)
