@@ -58,6 +58,9 @@ func (wsc *WebSocketController) DriverSocket(c *websocket.Conn) {
 			continue
 		}
 
+		// Reset the read deadline after each successful message
+		_ = c.SetReadDeadline(time.Now().Add(60 * time.Second))
+
 		// Write to Redis (pipeline = fast)
 		_, _ = wsc.rdc.Pipelined(wsc.ctx, func(p redis.Pipeliner) error {
 			// Geo index
