@@ -8,7 +8,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// GetNotifications retrieves notifications for the authenticated user
+// GetNotifications godoc
+// @Summary      Get my notifications
+// @Description  Retrieves all notifications belonging to the authenticated user.
+// @Tags         Notifications
+// @Produce      json
+// @Success      200 {array} dto.NotificationResponse
+// @Failure      401 {object} map[string]string "Unauthorized"
+// @Failure      500 {object} map[string]string "Failed to fetch notifications"
+// @Router       /notifications/my [get]
 func GetNotifications(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(uint)
