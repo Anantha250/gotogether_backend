@@ -22,7 +22,7 @@ type Transaction struct {
 	Status    string          `json:"status"` // pending, success, failed
 	User      User            `gorm:"foreignKey:UserID"`
 	RelatedID *uint           `json:"related_id"` // เอาไว้อ้างอิง trip หรือ driver
-}
+}	
 
 type TransactionSwagger struct {
     ID        uint      `json:"id"`

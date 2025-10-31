@@ -47,6 +47,14 @@ type ErrorResponse struct {
     Message string `json:"message"`
 }
 
+type CancelTopUpRequest struct {
+	TransactionID uint `json:"transaction_id"`
+}
+
+type CancelTopUpResponse struct {
+	Message string `json:"message"`
+}
+
 
 
 // @Summary      Create Top-Up Transaction
@@ -128,6 +136,49 @@ func ConfirmTopUp(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
+
+
+// @Summary      Cancel Top-Up
+// @Description  Cancel a pending top-up transaction
+// @Tags         Wallet
+// @Accept       json
+// @Produce      json
+// @Param        body body CancelTopUpRequest true "Transaction ID"
+// @Success      200 {object} CancelTopUpResponse
+// @Failure      400 {object} ErrorResponse
+// @Router       /topup/cancel [post]
+func CancelTopUp(db *gorm.DB) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		var body CancelTopUpRequest
+		if err := c.BodyParser(&body); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Invalid request"})
+		}
+
+		txn := models.Transaction{}
+		if err := db.First(&txn, body.TransactionID).Error; err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Transaction not found"})
+		}
+
+		if txn.Status != "pending" {
+			return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Cannot cancel non-pending transaction"})
+		}
+
+		if txn.Type != "topup" {
+    		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Message: "Only top-up transactions can be cancelled"})
+		}	
+
+
+		txn.Status = "cancelled"
+		if err := db.Save(&txn).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(ErrorResponse{Message: "Failed to update transaction"})
+		}
+
+		return c.JSON(CancelTopUpResponse{
+			Message: "Top-up cancelled successfully",
+		})
+	}
+}
+
 
 // @Summary      Withdraw
 // @Description  Withdraw amount for drivers
