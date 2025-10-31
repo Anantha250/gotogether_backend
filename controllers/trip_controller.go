@@ -1384,7 +1384,7 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 				penaltyTxn := models.Transaction{
 					UserID:    reservation.Trip.DriverID,
 					Amount:    int64(penaltyAmount),
-					Type:      "penalty_to_driver",
+					Type:      "passenger_cancellation_compensation",
 					Status:    "success",
 					RelatedID: &reservation.ID,
 				}
