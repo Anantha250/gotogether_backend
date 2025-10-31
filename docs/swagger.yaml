@@ -174,6 +174,8 @@ definitions:
         type: number
       driver:
         $ref: '#/definitions/models.UserSwagger'
+      driver_profile_picture_url:
+        type: string
       dropoff_location:
         $ref: '#/definitions/models.LocationSwagger'
       dropoff_location_id:
@@ -184,6 +186,8 @@ definitions:
         type: integer
       passenger:
         $ref: '#/definitions/models.UserSwagger'
+      passenger_profile_picture_url:
+        type: string
       pickup_location:
         $ref: '#/definitions/models.LocationSwagger'
       pickup_location_id:
@@ -254,6 +258,8 @@ definitions:
         type: number
       driver:
         $ref: '#/definitions/models.UserSwagger'
+      driver_profile_picture_url:
+        type: string
       driver_vehicle:
         $ref: '#/definitions/models.DriverVehicleSwagger'
       duration_sec:
@@ -285,6 +291,8 @@ definitions:
               $ref: '#/definitions/models.UserSwagger'
             passenger_id:
               type: integer
+            passenger_profile_picture_url:
+              type: string
             pickup_location:
               $ref: '#/definitions/models.LocationSwagger'
             pickup_location_id:
@@ -934,6 +942,34 @@ paths:
       summary: Add a new vehicle (with license image)
       tags:
       - Driver
+  /driver/bank-account:
+    get:
+      description: Retrieves the linked bank account information of the authenticated
+        driver
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Bank account information retrieved successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: 'Access denied: not a driver'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User or driver not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get Bank Account
+      tags:
+      - Driver
   /driver/history:
     get:
       consumes:
@@ -1393,7 +1429,6 @@ paths:
             additionalProperties:
               type: string
             type: object
-      summary: Get User Reservations
       tags:
       - Reservations
   /topup:

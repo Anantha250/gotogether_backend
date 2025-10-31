@@ -509,6 +509,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/driver/bank-account": {
+            "get": {
+                "description": "Retrieves the linked bank account information of the authenticated driver",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Driver"
+                ],
+                "summary": "Get Bank Account",
+                "responses": {
+                    "200": {
+                        "description": "Bank account information retrieved successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Access denied: not a driver",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "User or driver not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/driver/history": {
             "get": {
                 "security": [
@@ -1157,7 +1198,6 @@ const docTemplate = `{
                 "tags": [
                     "Reservations"
                 ],
-                "summary": "Get User Reservations",
                 "parameters": [
                     {
                         "type": "string",
@@ -2506,6 +2546,9 @@ const docTemplate = `{
                 "driver": {
                     "$ref": "#/definitions/models.UserSwagger"
                 },
+                "driver_profile_picture_url": {
+                    "type": "string"
+                },
                 "dropoff_location": {
                     "$ref": "#/definitions/models.LocationSwagger"
                 },
@@ -2520,6 +2563,9 @@ const docTemplate = `{
                 },
                 "passenger": {
                     "$ref": "#/definitions/models.UserSwagger"
+                },
+                "passenger_profile_picture_url": {
+                    "type": "string"
                 },
                 "pickup_location": {
                     "$ref": "#/definitions/models.LocationSwagger"
@@ -2627,6 +2673,9 @@ const docTemplate = `{
                 "driver": {
                     "$ref": "#/definitions/models.UserSwagger"
                 },
+                "driver_profile_picture_url": {
+                    "type": "string"
+                },
                 "driver_vehicle": {
                     "$ref": "#/definitions/models.DriverVehicleSwagger"
                 },
@@ -2673,6 +2722,9 @@ const docTemplate = `{
                             },
                             "passenger_id": {
                                 "type": "integer"
+                            },
+                            "passenger_profile_picture_url": {
+                                "type": "string"
                             },
                             "pickup_location": {
                                 "$ref": "#/definitions/models.LocationSwagger"
