@@ -138,16 +138,58 @@ func ResetPackageStatus(db *gorm.DB) {
 	matcherMutex.Lock()
 	defer matcherMutex.Unlock()
 
-	fmt.Println("CRON JOB: Resetting daily package status...")
-	if err := db.Model(&models.PassengerRequest{}).Where("status = ?", true).Update("status", false).Error; err != nil {
-		fmt.Println("Error resetting package status:", err)
+	// Vehicle type to refund amount mapping (like Python dict)
+	refundAmounts := map[string]int64{
+		"car":        50,
+		"suv":        60,
+		"van":        70,
+		"motorcycle": 30,
+		"truck":      80,
 	}
-	fmt.Println("CRON JOB: Daily Passengers package status reset complete.")
 
+	// Reset driver offers
 	if err := db.Model(&models.DriverOffer{}).Where("status = ?", true).Update("status", false).Error; err != nil {
 		fmt.Println("Error resetting driver offer status:", err)
 	}
 	fmt.Println("CRON JOB: Daily Drivers package status reset complete.")
+
+	fmt.Println("CRON JOB: Resetting daily package status and refunding passengers...")
+
+	// Fetch requests with status = false to refund
+	var requestsToRefund []models.PassengerRequest
+	if err := db.Where("status = ?", false).Find(&requestsToRefund).Error; err != nil {
+		fmt.Println("Error fetching passenger requests to refund:", err)
+	} else {
+		// Process refunds for requests with status = false
+		for _, request := range requestsToRefund {
+			// Get refund amount based on vehicle type
+			refundAmount, exists := refundAmounts[request.VehicleType]
+			if !exists {
+				// Default refund if vehicle type not in map
+				refundAmount = 50
+				fmt.Printf("Warning: Unknown vehicle type '%s', using default refund amount\n", request.VehicleType)
+			}
+
+			// Update user balance
+			err := db.Model(&models.User{}).Where("id = ?", request.PassengerID).
+				UpdateColumn("balance", gorm.Expr("balance + ?", refundAmount)).Error
+
+			if err != nil {
+				fmt.Printf("Error refunding passenger ID %d: %v\n", request.PassengerID, err)
+			} else {
+				fmt.Printf("Refunded %d to passenger ID %d for %s vehicle (unmatched request)\n", refundAmount, request.PassengerID, request.VehicleType)
+			}
+		}
+	}
+
+	// Reset status from true to false for matched requests (no refund)
+	if err := db.Model(&models.PassengerRequest{}).Where("status = ?", true).Update("status", false).Error; err != nil {
+		fmt.Println("Error resetting matched passenger request status:", err)
+	} else {
+		fmt.Println("CRON JOB: Matched passenger requests reset to false (no refund).")
+	}
+
+	fmt.Println("CRON JOB: Daily Passengers package status reset and refunds complete.")
 }
 
 // Delete old offers and requests (more than 1 month)

@@ -137,6 +137,33 @@ func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 			})
 		}
 
+		var user models.User
+		if err := db.First(&user, passengerID).Error; err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "User not found",
+			})
+		}
+		var price int64
+		switch passengerPackage.VehicleType {
+		case "motorcycle":
+			price = 650
+		case "car":
+			price = 1000
+		case "suv":
+			price = 1750
+		}
+		if user.Balance < price {
+			return c.Status(fiber.StatusPaymentRequired).JSON(fiber.Map{
+				"error": "Insufficient balance",
+			})
+		}
+		user.Balance -= price
+		if err := db.Save(&user).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "Cannot update user balance",
+			})
+		}
+
 		// add expiration time
 		passengerPackage.ExpiresAt = time.Now().Add(30 * 24 * time.Hour)
 
