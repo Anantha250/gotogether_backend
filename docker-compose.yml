@@ -14,20 +14,19 @@ services:
       - "5432:5432"
     restart: unless-stopped
 
-  pgadmin:
+  pgadmin_g23:                      
     image: dpage/pgadmin4:latest
-    container_name: pgadmin
+    container_name: pgadmin_g23       
     environment:
-      PGADMIN_DEFAULT_EMAIL: G23@admin.com
+      PGADMIN_DEFAULT_EMAIL: g23@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - pgadmin_g23_data:/var/lib/pgadmin 
     ports:
-      - "5050:80"
+      - "5050:80" 
     depends_on:
       - postgres
     restart: unless-stopped
-
   redis:
     image: redis:latest
     container_name: redis
@@ -40,5 +39,5 @@ services:
 
 volumes:
   postgres_data:
-  pgadmin_data:
+  pgadmin_g23_data:
   redis_data:
