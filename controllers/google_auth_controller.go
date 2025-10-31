@@ -66,15 +66,6 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
             Secure:   false,
 		})
 
-		// return c.Redirect("http://localhost:5173/profile")
-
-		return c.JSON(fiber.Map{
-			"user": fiber.Map{
-				"id":    user.ID,
-				"email": user.Email,
-				"name":  user.Name,
-				"token": jwtToken,
-			},
-		})
+		return c.Redirect("http://localhost:5173/auth/callback?token=" + jwtToken)
 	}
 }
