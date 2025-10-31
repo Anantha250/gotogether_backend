@@ -1627,47 +1627,6 @@ paths:
       summary: Cancel Trip
       tags:
       - Trips
-  /trips/cancel_reservation/{id}:
-    post:
-      description: Allows a passenger to cancel their reservation before trip starts.
-        May include penalty if too close to departure time.
-      parameters:
-      - description: Reservation ID
-        in: path
-        name: id
-        required: true
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Cancellation result with refund info
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Invalid reservation ID
-          schema:
-            additionalProperties: true
-            type: object
-        "401":
-          description: Unauthorized action
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Reservation not found
-          schema:
-            additionalProperties: true
-            type: object
-        "409":
-          description: Invalid reservation state or trip status
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Cancel Reservation
-      tags:
-      - Reservations
   /trips/confirm/{id}/passenger:
     post:
       consumes:
