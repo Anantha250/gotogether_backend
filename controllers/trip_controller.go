@@ -75,6 +75,7 @@ type EstimateTripPriceRequest struct {
 	DropoffLocationID uint   `json:"dropoff_location_id" example:"2"`
 	SeatsRequired     int    `json:"seats_required" example:"1"`
 	VehicleType       string `json:"vehicle_type" example:"car"`
+	TripType          string `json:"trip_type"`
 }
 
 type EstimateTripPriceSwagger struct {
@@ -749,7 +750,7 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
-// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
+// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request (trip_type: normal|instant)"
 // @Success      200 {object} EstimateTripPriceSwagger "Estimated trip price details"
 // @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
 // @Failure      404 {object} map[string]interface{} "Location not found"
@@ -762,6 +763,9 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
 		}
 
+		if req.TripType == "" {
+			req.TripType = "normal"
+		}
 		if req.SeatsRequired == 0 {
 			req.SeatsRequired = 1
 		}
@@ -780,7 +784,7 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 
 		distance := Haversine(pickupLoc.Lat, pickupLoc.Lng, dropoffLoc.Lat, dropoffLoc.Lng)
 
-		ratePerKm := 10.0
+		var ratePerKm float64
 		switch req.VehicleType {
 		case "motorcycle":
 			ratePerKm = 5.0
@@ -788,10 +792,23 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 			ratePerKm = 10.0
 		case "suv":
 			ratePerKm = 15.0
+		default:
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid vehicle type"})
 		}
 
-		baseFare := 20.0
-		totalAmount := (distance * ratePerKm * float64(req.SeatsRequired)) + baseFare
+		const baseFare = 20.0
+		basePrice := baseFare + (distance * ratePerKm)
+
+		var totalAmount float64
+
+		if req.TripType == "instant" {
+			instantFee := basePrice * 0.5
+			totalAmount = basePrice + instantFee
+
+			req.SeatsRequired = 1
+		} else {
+			totalAmount = basePrice * float64(req.SeatsRequired)
+		}
 
 		resp := EstimateTripPriceSwagger{
 			DistanceKm:     fmt.Sprintf("%.2f", distance),
@@ -806,6 +823,7 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
+
 
 // @Summary      Find and Join a Trip
 // @Description  Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.
