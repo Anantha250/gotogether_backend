@@ -1684,7 +1684,7 @@ const docTemplate = `{
                 "summary": "Estimate Trip Price",
                 "parameters": [
                     {
-                        "description": "Trip Price Estimation Request",
+                        "description": "Trip Price Estimation Request (trip_type: normal|instant)",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -2407,6 +2407,9 @@ const docTemplate = `{
                 "seats_required": {
                     "type": "integer",
                     "example": 1
+                },
+                "trip_type": {
+                    "type": "string"
                 },
                 "vehicle_type": {
                     "type": "string",

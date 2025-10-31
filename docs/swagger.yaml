@@ -105,6 +105,8 @@ definitions:
       seats_required:
         example: 1
         type: integer
+      trip_type:
+        type: string
       vehicle_type:
         example: car
         type: string
@@ -1766,7 +1768,7 @@ paths:
       description: Calculates an estimated fare for a trip based on pickup, dropoff,
         vehicle type, and seat count.
       parameters:
-      - description: Trip Price Estimation Request
+      - description: 'Trip Price Estimation Request (trip_type: normal|instant)'
         in: body
         name: request
         required: true
