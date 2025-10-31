@@ -154,9 +154,9 @@
         },
         "/User/register": {
             "post": {
-                "description": "Authenticate user and return JWT token",
+                "description": "Register a new user with optional profile picture",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -164,21 +164,67 @@
                 "tags": [
                     "Auth"
                 ],
-                "summary": "Login user",
+                "summary": "Register user",
                 "parameters": [
                     {
-                        "description": "Login Body",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.RegisterRequest"
-                        }
+                        "type": "string",
+                        "description": "User name",
+                        "name": "name",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User email",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User password",
+                        "name": "password",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Confirm password",
+                        "name": "confirm_password",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Phone number",
+                        "name": "phone",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Birthdate (YYYY-MM-DD)",
+                        "name": "birthdate",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Gender (male/female/other)",
+                        "name": "gender",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Profile picture",
+                        "name": "profile_picture",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "User logged in successfully",
+                    "201": {
+                        "description": "User registered successfully",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -192,8 +238,8 @@
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
-                    "401": {
-                        "description": "Invalid email or password",
+                    "409": {
+                        "description": "Email already exists",
                         "schema": {
                             "$ref": "#/definitions/controllers.ErrorResponse"
                         }
@@ -202,7 +248,7 @@
             }
         },
         "/admin/users/{id}/ban": {
-            "patch": {
+            "put": {
                 "description": "Allows an admin to ban a user by ID",
                 "consumes": [
                     "application/json"
@@ -215,13 +261,6 @@
                 ],
                 "summary": "Ban a user",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Bearer Token",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
                     {
                         "type": "integer",
                         "description": "User ID to ban",
@@ -1199,6 +1238,46 @@
                 }
             }
         },
+        "/topup/cancel": {
+            "post": {
+                "description": "Cancel a pending top-up transaction",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Wallet"
+                ],
+                "summary": "Cancel Top-Up",
+                "parameters": [
+                    {
+                        "description": "Transaction ID",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controllers.CancelTopUpRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.CancelTopUpResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/topup/confirm": {
             "post": {
                 "description": "Confirm a pending top-up transaction",
@@ -1599,7 +1678,7 @@
                 "summary": "Estimate Trip Price",
                 "parameters": [
                     {
-                        "description": "Trip Price Estimation Request",
+                        "description": "Trip Price Estimation Request (trip_type: normal|instant)",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -2184,6 +2263,22 @@
                 }
             }
         },
+        "controllers.CancelTopUpRequest": {
+            "type": "object",
+            "properties": {
+                "transaction_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "controllers.CancelTopUpResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
         "controllers.CancelTripResponse": {
             "type": "object",
             "properties": {
@@ -2306,6 +2401,9 @@
                 "seats_required": {
                     "type": "integer",
                     "example": 1
+                },
+                "trip_type": {
+                    "type": "string"
                 },
                 "vehicle_type": {
                     "type": "string",
@@ -2840,40 +2938,6 @@
                     }
                 },
                 "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "models.RegisterRequest": {
-            "type": "object",
-            "required": [
-                "birthdate"
-            ],
-            "properties": {
-                "birthdate": {
-                    "type": "string"
-                },
-                "confirm_password": {
-                    "type": "string"
-                },
-                "email": {
-                    "type": "string"
-                },
-                "gender": {
-                    "type": "string",
-                    "enum": [
-                        "male",
-                        "female",
-                        "other"
-                    ]
-                },
-                "name": {
-                    "type": "string"
-                },
-                "password": {
-                    "type": "string"
-                },
-                "phone": {
                     "type": "string"
                 }
             }

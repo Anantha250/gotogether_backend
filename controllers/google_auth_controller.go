@@ -61,20 +61,11 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 			Name:     "AuthToken",
 			Value:    jwtToken,
 			Expires:  time.Now().Add(24 * time.Hour),
-			HTTPOnly: true,
-			SameSite: "None",
+			HTTPOnly: false,
+			SameSite: "Lax",
             Secure:   false,
 		})
 
-		// return c.Redirect("http://localhost:5173/profile")
-
-		return c.JSON(fiber.Map{
-			"user": fiber.Map{
-				"id":    user.ID,
-				"email": user.Email,
-				"name":  user.Name,
-				"token": jwtToken,
-			},
-		})
+		return c.Redirect("http://localhost:5173/auth/callback?token=" + jwtToken)
 	}
 }

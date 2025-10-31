@@ -3,6 +3,7 @@ package controllers
 import (
 	"Softdev_Backend/dto"
 	"Softdev_Backend/models"
+	"Softdev_Backend/services"
 	"errors"
 	"fmt"
 	"os"
@@ -74,6 +75,7 @@ type EstimateTripPriceRequest struct {
 	DropoffLocationID uint   `json:"dropoff_location_id" example:"2"`
 	SeatsRequired     int    `json:"seats_required" example:"1"`
 	VehicleType       string `json:"vehicle_type" example:"car"`
+	TripType          string `json:"trip_type"`
 }
 
 type EstimateTripPriceSwagger struct {
@@ -748,7 +750,7 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
-// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request"
+// @Param        request body EstimateTripPriceRequest true "Trip Price Estimation Request (trip_type: normal|instant)"
 // @Success      200 {object} EstimateTripPriceSwagger "Estimated trip price details"
 // @Failure      400 {object} map[string]interface{} "Invalid input or validation failed"
 // @Failure      404 {object} map[string]interface{} "Location not found"
@@ -761,6 +763,9 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
 		}
 
+		if req.TripType == "" {
+			req.TripType = "normal"
+		}
 		if req.SeatsRequired == 0 {
 			req.SeatsRequired = 1
 		}
@@ -779,7 +784,7 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 
 		distance := Haversine(pickupLoc.Lat, pickupLoc.Lng, dropoffLoc.Lat, dropoffLoc.Lng)
 
-		ratePerKm := 10.0
+		var ratePerKm float64
 		switch req.VehicleType {
 		case "motorcycle":
 			ratePerKm = 5.0
@@ -787,10 +792,23 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 			ratePerKm = 10.0
 		case "suv":
 			ratePerKm = 15.0
+		default:
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid vehicle type"})
 		}
 
-		baseFare := 20.0
-		totalAmount := (distance * ratePerKm * float64(req.SeatsRequired)) + baseFare
+		const baseFare = 20.0
+		basePrice := baseFare + (distance * ratePerKm)
+
+		var totalAmount float64
+
+		if req.TripType == "instant" {
+			instantFee := basePrice * 0.5
+			totalAmount = basePrice + instantFee
+
+			req.SeatsRequired = 1
+		} else {
+			totalAmount = basePrice * float64(req.SeatsRequired)
+		}
 
 		resp := EstimateTripPriceSwagger{
 			DistanceKm:     fmt.Sprintf("%.2f", distance),
@@ -927,6 +945,24 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			}
 			createdReservation = reservation
 
+			payTxn := models.Transaction{
+				UserID:    passenger.ID,
+				Amount:    int64(totalAmount),
+				Type:      "payment_to_escrow",  
+				Status:    "success",
+				RelatedID: &reservation.ID,  
+			}
+
+			if err := tx.Create(&payTxn).Error; err != nil {
+				return errors.New("failed to create payment transaction")
+			}
+
+			if err := services.SendNotification(tx, tripToBook.DriverID,
+				fmt.Sprintf("New reservation request from passenger %d for trip %d", passengerID,
+					tripToBook.ID), "confirmation", &createdReservation.ID); err != nil {
+				return errors.New("failed to send notification to driver")
+			}
+
 			tripToBook.Capacity -= req.SeatsRequired
 			if tripToBook.Capacity <= 0 {
 				tripToBook.Status = "booked"
@@ -1040,6 +1076,18 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 					return errors.New("failed to refund passenger")
 				}
 
+				refundTxn := models.Transaction{
+					UserID:    passenger.ID,
+					Amount:    int64(reservation.Amount),
+					Type:      "refund_to_user",
+					Status:    "success",
+					RelatedID: &reservation.ID,
+				}
+				if err := tx.Create(&refundTxn).Error; err != nil {
+					return errors.New("failed to create refund transaction")
+				}
+
+
 				tripToUpdate.Capacity += 1
 				if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
 					tripToUpdate.Status = "available"
@@ -1047,6 +1095,12 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 
 			default:
 				return errors.New("invalid action specified")
+			}
+
+			if err := services.SendNotification(tx, reservation.PassengerID,
+				fmt.Sprintf("Your reservation %d has been %s by the driver.", reservation.ID, reservation.Status),
+				"inform", &reservation.ID); err != nil {
+				return errors.New("failed to send notification to passenger")
 			}
 
 			if err := tx.Save(&reservation).Error; err != nil {
@@ -1229,6 +1283,18 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 				return errors.New("failed to credit driver")
 			}
 
+			txn := models.Transaction{
+			UserID:    driver.ID,
+			Amount:    int64(reservation.Amount),
+			Type:      "release_to_driver",
+			Status:    "success",
+			RelatedID: &reservation.ID,
+			}
+
+			if err := tx.Create(&txn).Error; err != nil {
+				return errors.New("failed to create release_to_driver transaction")
+			}
+
 			var remaining int64
 			tx.Model(&models.Reservation{}).
 				Where("trip_id = ? AND status != ?", tripID, "completed").
@@ -1264,17 +1330,17 @@ func GetMyPaths(db *gorm.DB) fiber.Handler {
 	}
 }
 
-// @Summary      Cancel Reservation
-// @Description  Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.
-// @Tags         Reservations
-// @Produce      json
-// @Param        id path int true "Reservation ID"
-// @Success      200 {object} map[string]interface{} "Cancellation result with refund info"
-// @Failure      400 {object} map[string]interface{} "Invalid reservation ID"
-// @Failure      401 {object} map[string]interface{} "Unauthorized action"
-// @Failure      404 {object} map[string]interface{} "Reservation not found"
-// @Failure      409 {object} map[string]interface{} "Invalid reservation state or trip status"
-// @Router       /trips/cancel_reservation/{id} [post]
+// @Summary Cancel Reservation
+// @Description Allows a passenger to cancel their reservation before trip starts. May include penalty if too close to departure time.
+// @Tags Reservations
+// @Produce json
+// @Param id path int true "Reservation ID"
+// @Success 200 {object} map[string]interface{} "Cancellation result with refund info"
+// @Failure 400 {object} map[string]interface{} "Invalid reservation ID"
+// @Failure 401 {object} map[string]interface{} "Unauthorized action"
+// @Failure 404 {object} map[string]interface{} "Reservation not found"
+// @Failure 409 {object} map[string]interface{} "Invalid reservation state or trip status"
+// @Router /trips/cancel_reservation/{id} [post]
 func CancelReservation(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerUserID := c.Locals("user_id").(uint)
@@ -1320,11 +1386,45 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 
 				reservation.Status = "cancelled_with_penalty"
 				reservation.EscrowStatus = "refunded_partially"
+
+				refundTxn := models.Transaction{
+					UserID:    reservation.PassengerID,
+					Amount:    int64(refundAmount),
+					Type:      "refund_to_user",
+					Status:    "success",
+					RelatedID: &reservation.ID,
+				}
+				if err := tx.Create(&refundTxn).Error; err != nil {
+					return errors.New("failed to create refund transaction")
+				}
+
+				penaltyTxn := models.Transaction{
+					UserID:    reservation.Trip.DriverID,
+					Amount:    int64(penaltyAmount),
+					Type:      "passenger_cancellation_compensation",
+					Status:    "success",
+					RelatedID: &reservation.ID,
+				}
+				if err := tx.Create(&penaltyTxn).Error; err != nil {
+					return errors.New("failed to create penalty transaction")
+				}
+
 			} else {
 				refundAmount = reservation.Amount
 				reservation.Passenger.Balance += int64(reservation.Amount)
 				reservation.Status = "cancelled"
 				reservation.EscrowStatus = "refunded"
+
+				refundTxn := models.Transaction{
+					UserID:    reservation.PassengerID,
+					Amount:    int64(refundAmount),
+					Type:      "refund_to_user",
+					Status:    "success",
+					RelatedID: &reservation.ID,
+				}
+				if err := tx.Create(&refundTxn).Error; err != nil {
+					return errors.New("failed to create refund transaction")
+				}
 			}
 
 			for _, entity := range []interface{}{&reservation.Passenger, &reservation.Trip.Driver, tripToUpdate, &reservation} {
@@ -1405,7 +1505,21 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 
 			if now.After(cancellationDeadline) {
 				trip.Driver.Balance -= driverPenalty
-				tx.Save(&trip.Driver)
+				if err := tx.Save(&trip.Driver).Error; err != nil {
+					return errors.New("failed to apply driver penalty")
+				}
+
+				penaltyTxn := models.Transaction{
+					UserID:    trip.Driver.ID,
+					Amount:    int64(driverPenalty),
+					Type:      "driver_penalty",
+					Status:    "success",
+					RelatedID: &trip.ID,
+				}
+				if err := tx.Create(&penaltyTxn).Error; err != nil {
+					return errors.New("failed to create driver penalty transaction")
+				}
+
 				penaltyApplied = true
 			}
 
@@ -1430,7 +1544,9 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 						Status:         "searching_active",
 						ExpiryTime:     time.Now().Add(15 * time.Minute),
 					}
-					tx.Create(&emergencyReq)
+					if err := tx.Create(&emergencyReq).Error; err != nil {
+						return errors.New("failed to create emergency request")
+					}
 					payload, _ := json.Marshal(map[string]interface{}{"request_id": emergencyReq.ID})
 					client.Enqueue(asynq.NewTask("emergency:process", payload))
 				}
@@ -1438,13 +1554,34 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 				res.Passenger.Balance += int64(res.Amount)
 				res.Status = "cancelled_by_driver"
 				res.EscrowStatus = "refunded"
-				tx.Save(&res.Passenger)
-				tx.Save(&res)
+
+				if err := tx.Save(&res.Passenger).Error; err != nil {
+					return errors.New("failed to refund passenger")
+				}
+				if err := tx.Save(&res).Error; err != nil {
+					return errors.New("failed to update reservation")
+				}
+
+				refundTxn := models.Transaction{
+					UserID:    res.PassengerID,
+					Amount:    int64(res.Amount),
+					Type:      "refund_to_user",
+					Status:    "success",
+					RelatedID: &res.ID,
+				}
+				if err := tx.Create(&refundTxn).Error; err != nil {
+					return errors.New("failed to create refund transaction")
+				}
 			}
 
 			refundedPassengers = len(trip.Reservations)
+
 			trip.Status = "cancelled"
-			return tx.Save(&trip).Error
+			if err := tx.Save(&trip).Error; err != nil {
+				return errors.New("failed to cancel trip")
+			}
+
+			return nil
 		})
 
 		if err != nil {
