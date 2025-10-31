@@ -9,6 +9,16 @@ definitions:
       role:
         type: string
     type: object
+  controllers.CancelTopUpRequest:
+    properties:
+      transaction_id:
+        type: integer
+    type: object
+  controllers.CancelTopUpResponse:
+    properties:
+      message:
+        type: string
+    type: object
   controllers.CancelTripResponse:
     properties:
       message:
@@ -1413,6 +1423,32 @@ paths:
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Create Top-Up Transaction
+      tags:
+      - Wallet
+  /topup/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Cancel a pending top-up transaction
+      parameters:
+      - description: Transaction ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.CancelTopUpRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controllers.CancelTopUpResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Cancel Top-Up
       tags:
       - Wallet
   /topup/confirm:
