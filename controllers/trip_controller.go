@@ -118,10 +118,12 @@ type TripDetailResponse struct {
 	DistanceKm         float64                      `json:"distance_km"`
 	DurationSec        int                          `json:"duration_sec"`
 	ScheduledStartTime time.Time                    `json:"scheduled_start_time"`
+	DriverProfile      string                       `json:"driver_profile_picture_url,omitempty"`
 	Reservations       []struct {
 		models.ReservationSwagger
 		PickupLocationID  uint `json:"pickup_location_id"`
 		DropoffLocationID uint `json:"dropoff_location_id"`
+		PassengerProfile   string                       `json:"passenger_profile_picture_url,omitempty"`
 	} `json:"reservations"`
 	TripType string `json:"trip_type"`
 }
@@ -136,6 +138,8 @@ type MyReservationResponse struct {
 	ScheduledStartTime *time.Time `json:"scheduled_start_time,omitempty"`
 	PickupLocationID   uint       `json:"pickup_location_id"`
 	DropoffLocationID  uint       `json:"dropoff_location_id"`
+	PassengerProfile   string     `json:"passenger_profile_picture_url,omitempty"`
+	DriverProfile      string     `json:"driver_profile_picture_url,omitempty"`
 
 	Passenger       *models.UserSwagger          `json:"passenger,omitempty"`
 	Driver          *models.UserSwagger          `json:"driver,omitempty"`
@@ -531,6 +535,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		response := TripDetailResponse{
 			ID:                 tripSwagger.ID,
 			Driver:             tripSwagger.Driver,
+			DriverProfile:   trip.Driver.ProfilePicture,
 			Path:               tripSwagger.Path,
 			DriverVehicle:      tripSwagger.DriverVehicle,
 			Amount:             tripSwagger.Amount,
@@ -548,10 +553,12 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				models.ReservationSwagger
 				PickupLocationID  uint `json:"pickup_location_id"`
 				DropoffLocationID uint `json:"dropoff_location_id"`
+				PassengerProfile  string `json:"passenger_profile_picture_url,omitempty"`
 			}{
 				ReservationSwagger: tripSwagger.Reservations[i],
 				PickupLocationID:   r.PickupLocationID,
 				DropoffLocationID:  r.DropoffLocationID,
+				PassengerProfile:   r.Passenger.ProfilePicture,
 			}
 			response.Reservations = append(response.Reservations, res)
 		}
@@ -648,7 +655,7 @@ func GetReservationsByTripID(db *gorm.DB) fiber.Handler {
 	}
 }
 
-// @Summary      Get User Reservations
+// @Summady      Get User Reservations
 // @Description  Retrieve all reservations related to the logged-in user (as passenger or driver)
 // @Tags         Reservations
 // @Accept       json
@@ -697,6 +704,9 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 				PickupLocationID:   r.PickupLocationID,
 				DropoffLocationID:  r.DropoffLocationID,
 				TripType:           r.Trip.TripType,
+
+				PassengerProfile:   r.Passenger.ProfilePicture,
+				DriverProfile:      r.Trip.Driver.ProfilePicture,
 			}
 
 			if r.Passenger.ID != 0 {
