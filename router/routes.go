@@ -49,6 +49,8 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 
 	app.Post("/topup/confirm", Middleware.JWT_Handler(), Controller.ConfirmTopUp(db))
 
+	app.Post("/topup/cancel", Middleware.JWT_Handler(), Controller.CancelTopUp(db))
+
 	// app.Post("/pay", Middleware.JWT_Handler(), Controller.Pay(db))
 
 	app.Post("/withdraw", Middleware.JWT_Handler(), Controller.Withdraw(db))

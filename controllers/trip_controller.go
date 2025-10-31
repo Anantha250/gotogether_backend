@@ -1242,6 +1242,18 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 				return errors.New("failed to credit driver")
 			}
 
+			txn := models.Transaction{
+			UserID:    driver.ID,
+			Amount:    int64(reservation.Amount),
+			Type:      "release_to_driver",
+			Status:    "success",
+			RelatedID: &reservation.ID,
+			}
+			
+			if err := tx.Create(&txn).Error; err != nil {
+				return errors.New("failed to create release_to_driver transaction")
+			}
+
 			var remaining int64
 			tx.Model(&models.Reservation{}).
 				Where("trip_id = ? AND status != ?", tripID, "completed").

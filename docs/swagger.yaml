@@ -9,6 +9,16 @@ definitions:
       role:
         type: string
     type: object
+  controllers.CancelTopUpRequest:
+    properties:
+      transaction_id:
+        type: integer
+    type: object
+  controllers.CancelTopUpResponse:
+    properties:
+      message:
+        type: string
+    type: object
   controllers.CancelTripResponse:
     properties:
       message:
@@ -455,29 +465,6 @@ definitions:
       name:
         type: string
     type: object
-  models.RegisterRequest:
-    properties:
-      birthdate:
-        type: string
-      confirm_password:
-        type: string
-      email:
-        type: string
-      gender:
-        enum:
-        - male
-        - female
-        - other
-        type: string
-      name:
-        type: string
-      password:
-        type: string
-      phone:
-        type: string
-    required:
-    - birthdate
-    type: object
   models.ReportRequestSwagger:
     properties:
       detail:
@@ -709,20 +696,53 @@ paths:
   /User/register:
     post:
       consumes:
-      - application/json
-      description: Authenticate user and return JWT token
+      - multipart/form-data
+      description: Register a new user with optional profile picture
       parameters:
-      - description: Login Body
-        in: body
-        name: body
+      - description: User name
+        in: formData
+        name: name
         required: true
-        schema:
-          $ref: '#/definitions/models.RegisterRequest'
+        type: string
+      - description: User email
+        in: formData
+        name: email
+        required: true
+        type: string
+      - description: User password
+        in: formData
+        name: password
+        required: true
+        type: string
+      - description: Confirm password
+        in: formData
+        name: confirm_password
+        required: true
+        type: string
+      - description: Phone number
+        in: formData
+        name: phone
+        required: true
+        type: string
+      - description: Birthdate (YYYY-MM-DD)
+        in: formData
+        name: birthdate
+        required: true
+        type: string
+      - description: Gender (male/female/other)
+        in: formData
+        name: gender
+        required: true
+        type: string
+      - description: Profile picture
+        in: formData
+        name: profile_picture
+        type: file
       produces:
       - application/json
       responses:
-        "200":
-          description: User logged in successfully
+        "201":
+          description: User registered successfully
           schema:
             additionalProperties:
               type: string
@@ -731,24 +751,19 @@ paths:
           description: Invalid request payload
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
-        "401":
-          description: Invalid email or password
+        "409":
+          description: Email already exists
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
-      summary: Login user
+      summary: Register user
       tags:
       - Auth
   /admin/users/{id}/ban:
-    patch:
+    put:
       consumes:
       - application/json
       description: Allows an admin to ban a user by ID
       parameters:
-      - description: Bearer Token
-        in: header
-        name: Authorization
-        required: true
-        type: string
       - description: User ID to ban
         in: path
         name: id
@@ -1408,6 +1423,32 @@ paths:
           schema:
             $ref: '#/definitions/controllers.ErrorResponse'
       summary: Create Top-Up Transaction
+      tags:
+      - Wallet
+  /topup/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Cancel a pending top-up transaction
+      parameters:
+      - description: Transaction ID
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/controllers.CancelTopUpRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/controllers.CancelTopUpResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Cancel Top-Up
       tags:
       - Wallet
   /topup/confirm:
