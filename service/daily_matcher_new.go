@@ -47,8 +47,8 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		var passengerRequests []models.PassengerRequest
 		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
 			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
-			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND pickup_pl.order < dropoff_pl.order",
-				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false).
+			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order < dropoff_pl.order",
+				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
 			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
 			fmt.Println("Error fetching passenger requests:", err)
 			continue
@@ -75,7 +75,9 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		err := db.Transaction(func(tx *gorm.DB) error {
 
 			offerTime := time.Time(offer.Time)
+			// fmt.Println(offerTime)
 			start_time := time.Date(now.Year(), now.Month(), now.Day(), offerTime.Hour(), offerTime.Minute(), offerTime.Second(), 0, now.Location())
+			// fmt.Println(start_time)
 			trip := models.Trip{
 				DriverID:           offer.DriverID,
 				PathID:             offer.PathID,
@@ -87,12 +89,12 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				Amount:             float64(total_price),
 				// Type:               "daily" or "package",
 			}
-
+			fmt.Println(trip.ScheduledStartTime)
 			//save trip
 			if err := tx.Create(&trip).Error; err != nil {
 				return err
 			}
-			fmt.Println("created trip", trip.CarType, "with amount", trip.Amount)
+			// fmt.Println("created trip", trip.CarType, "with amount", trip.Amount)
 
 			for _, req := range selected_requests {
 				reservation := models.Reservation{
@@ -105,7 +107,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 					DropoffLocationID: req.DropoffLocationID,
 					// DailyPackageID:    &req.ID, // ไม่ work รอแก้ไข
 				}
-				fmt.Println("created reservation for request ID:", reservation.DailyPackageID, "with req ID", req.ID)
+				// fmt.Println("created reservation for request ID:", reservation.DailyPackageID, "with req ID", req.ID)
 
 				// save reservation
 				if err := tx.Create(&reservation).Error; err != nil {
@@ -125,7 +127,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		if err != nil {
 			fmt.Println("Transaction failed:", err)
 		} else {
-			fmt.Println("Transaction succeeded for offer ID:", offer.ID)
+			// fmt.Println("Transaction succeeded for offer ID:", offer.ID)
 		}
 	}
 }
@@ -146,4 +148,20 @@ func ResetPackageStatus(db *gorm.DB) {
 		fmt.Println("Error resetting driver offer status:", err)
 	}
 	fmt.Println("CRON JOB: Daily Drivers package status reset complete.")
+}
+
+// Delete old offers and requests (more than 1 month)
+func CleanOldPackages(db *gorm.DB) {
+	matcherMutex.Lock()
+	defer matcherMutex.Unlock()
+
+	fmt.Println("CRON JOB: Cleaning old daily packages...")
+	now := time.Now()
+	if err := db.Where("expires_at < ?", now).Delete(&models.PassengerRequest{}).Error; err != nil {
+		fmt.Println("Error cleaning old passenger requests:", err)
+	}
+	if err := db.Where("expires_at < ?", now).Delete(&models.DriverOffer{}).Error; err != nil {
+		fmt.Println("Error cleaning old driver offers:", err)
+	}
+	fmt.Println("CRON JOB: Old daily packages cleaned.")
 }

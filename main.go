@@ -74,6 +74,7 @@ func main() {
 	// Reset runs at midnight (00:00) - highest priority
 	c.AddFunc("0 0 * * *", func() {
 		fmt.Println("Running Daily Matcher Cron Job...")
+		services.CleanOldPackages(db)
 		services.ResetPackageStatus(db)
 		// services.MatchDeclarativeTrips(db)
 	})

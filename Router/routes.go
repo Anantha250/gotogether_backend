@@ -102,12 +102,12 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	// Driver
 	packageGroup.Post("/offers", Controller.CreateDriverOffer(db))
 	packageGroup.Get("/offers/me", Controller.GetMyDriverOffers(db))
-	// packageGroup.Post("/offers/:id/cancel", Controller.CancelDriverOffer(db))
+	packageGroup.Post("/offers/:id/cancel", Controller.CancelDriverOffer(db))
 
 	// Passenger
 	packageGroup.Post("/requests", Controller.CreatePassengerRequest(db))
 	packageGroup.Get("/requests/me", Controller.GetMyPassengerRequests(db))
-	// packageGroup.Post("/requests/:id/cancel", Controller.CancelPassengerRequest(db))
+	packageGroup.Post("/requests/:id/cancel", Controller.CancelPassengerRequest(db))
 
 	locationGroup := app.Group("/locations")
 	locationGroup.Get("/find-nearest", Controller.FindNearestLocationHandler(db))
@@ -154,6 +154,10 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 	app.Get("/test/reset_package", func(c *fiber.Ctx) error {
 		services.ResetPackageStatus(db)
 		return c.SendString("Package status reset executed")
+	})
+	app.Get("/test/clean_old_packages", func(c *fiber.Ctx) error {
+		services.CleanOldPackages(db)
+		return c.SendString("Clean old packages executed")
 	})
 	// ####################################################################
 

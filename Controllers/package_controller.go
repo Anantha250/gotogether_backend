@@ -5,6 +5,7 @@ import (
 	"Softdev_Backend/utils"
 	"errors"
 	"math"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
@@ -30,6 +31,7 @@ type CreatePassengerRequestRequest struct {
 func CreateDriverOffer(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		driverUserID := c.Locals("user_id").(uint)
+
 		var req CreateDriverOfferRequest
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid input"})
@@ -47,9 +49,13 @@ func CreateDriverOffer(db *gorm.DB) fiber.Handler {
 			if err := tx.First(&vehicle, "id = ? AND driver_id = ?", req.VehicleID, driver.ID).Error; err != nil {
 				return errors.New("vehicle not found for this driver")
 			}
-			var path models.Path
-			if err := tx.Preload("Locations").First(&path, "id = ? AND driver_id = ?", req.PathID, driverUserID).Error; err != nil {
-				return errors.New("path not found for this driver")
+			// var path models.Path
+			// if err := tx.Preload("Locations").First(&path, "id = ? AND driver_id = ?", req.PathID, driverUserID).Error; err != nil {
+			// 	return errors.New("path not found for this driver")
+			// }
+			path, err := utils.GetPathWithOrderedLocations(tx, req.PathID)
+			if err != nil {
+				return errors.New("path not found")
 			}
 			if len(path.Locations) < 2 {
 				return errors.New("path is invalid for price calculation")
@@ -92,6 +98,7 @@ func CreateDriverOffer(db *gorm.DB) fiber.Handler {
 				OriginalSeats:  vehicle.Seats,
 				AvailableSeats: vehicle.Seats,
 				Status:         false,
+				ExpiresAt:      time.Now().Add(30 * 24 * time.Hour),
 			}
 			return tx.Create(&newOffer).Error
 		})
@@ -124,6 +131,14 @@ func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 				"error": "DropoffLocationID is required",
 			})
 		}
+		if passengerPackage.VehicleType == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "VehicleType is required",
+			})
+		}
+
+		// add expiration time
+		passengerPackage.ExpiresAt = time.Now().Add(30 * 24 * time.Hour)
 
 		// Create the passenger package in database
 		if err := db.Create(&passengerPackage).Error; err != nil {

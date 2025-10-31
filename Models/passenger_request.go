@@ -1,8 +1,27 @@
 package models
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 )
+
+type PassengerRequest struct {
+	gorm.Model
+	PassengerID       uint      `json:"passenger_id"`
+	PickupLocationID  uint      `json:"pickup_location_id"`
+	DropoffLocationID uint      `json:"dropoff_location_id"`
+	VehicleType       string    `json:"vehicle_type"`
+	Dates             DayArray  `gorm:"type:smallint[]" json:"dates"`
+	Time              DailyTime `gorm:"type:time without time zone" json:"time"`
+	SeatsRequired     uint      `json:"seats_required"`
+	Status            bool      `json:"status"` // e.g., "active", "cancelled"
+	ExpiresAt         time.Time `gorm:"type:timestamp without time zone" json:"expires_at"`
+
+	Passenger       User     `gorm:"foreignKey:PassengerID"`
+	PickupLocation  Location `gorm:"foreignKey:PickupLocationID"`
+	DropoffLocation Location `gorm:"foreignKey:DropoffLocationID"`
+}
 
 // type PassengerRequest struct {
 // 	gorm.Model
@@ -20,18 +39,3 @@ import (
 // 	PickupLocation  Location `gorm:"foreignKey:PickupLocationID"`
 // 	DropoffLocation Location `gorm:"foreignKey:DropoffLocationID"`
 // }
-
-type PassengerRequest struct {
-	gorm.Model
-	PassengerID       uint      `json:"passenger_id"`
-	PickupLocationID  uint      `json:"pickup_location_id"`
-	DropoffLocationID uint      `json:"dropoff_location_id"`
-	Dates             DayArray  `gorm:"type:smallint[]" json:"dates"`
-	Time              DailyTime `gorm:"type:time without time zone" json:"time"`
-	SeatsRequired     uint      `json:"seats_required"`
-	Status            bool      `json:"status"` // e.g., "active", "cancelled"
-
-	Passenger       User     `gorm:"foreignKey:PassengerID"`
-	PickupLocation  Location `gorm:"foreignKey:PickupLocationID"`
-	DropoffLocation Location `gorm:"foreignKey:DropoffLocationID"`
-}
