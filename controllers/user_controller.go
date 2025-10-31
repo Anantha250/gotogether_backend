@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -19,6 +20,19 @@ import (
 
 	"gorm.io/gorm"
 )
+
+func haversine(lat1, lng1, lat2, lng2 float64) float64 {
+	const R = 6371 // รัศมีโลก (กิโลเมตร)
+	dLat := (lat2 - lat1) * math.Pi / 180.0
+	dLng := (lng2 - lng1) * math.Pi / 180.0
+	lat1Rad := lat1 * math.Pi / 180.0
+	lat2Rad := lat2 * math.Pi / 180.0
+
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Sin(dLng/2)*math.Sin(dLng/2)*math.Cos(lat1Rad)*math.Cos(lat2Rad)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return R * c // km
+}
 
 // @Summary      Register user
 // @Description  Register a new user with optional profile picture
@@ -439,11 +453,14 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 
 		var reservations []models.Reservation
 		if err := db.
-			Preload("Trip.Path").
+			Preload("Trip").
+			Preload("Trip.Path.Locations").
+			Preload("PickupLocation").
+			Preload("DropoffLocation").
 			Preload("Trip.Driver").
 			Preload("Trip.DriverVehicle").
 			Where("passenger_id = ? AND status IN ?", userID, []string{"completed", "cancelled", "cancelled_with_penalty"}).
-			Order("created_at desc").
+			Order("boarding_time desc").
 			Find(&reservations).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch passenger trip history"})
 		}
@@ -453,7 +470,6 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 		for _, res := range reservations {
 			trip := res.Trip
 
-			// Map driver vehicle
 			var driverVehicle dto.DriverVehicleResponse
 			if trip.DriverVehicle.ID != 0 {
 				driverVehicle = dto.DriverVehicleResponse{
@@ -466,9 +482,9 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 				}
 			}
 
-			// ดึงรีวิวของ trip จาก review
 			var review []models.Review
-			if err := db.Where("trip_id = ? AND score > 0", trip.ID).Find(&review).Error; err != nil {
+			if err := db.Where("trip_id = ? AND reviewer_user_id = ? AND score > 0", trip.ID, userID).
+				Find(&review).Error; err != nil {
 				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch reviews"})
 			}
 
@@ -480,11 +496,27 @@ func GetPassengerTripHistory(db *gorm.DB) fiber.Handler {
 				})
 			}
 
+			// คำนวณระยะทางเฉพาะผู้โดยสาร
+			distance := haversine(
+				res.PickupLocation.Lat, res.PickupLocation.Lng,
+				res.DropoffLocation.Lat, res.DropoffLocation.Lng,
+			)
+
 			resp := dto.PassengerTripResponse{
-				TripID:   trip.ID,
-				Status:   trip.Status,
-				PathName: trip.Path.Name,
-				Capacity: trip.Capacity,
+				TripID: trip.ID,
+				Status: trip.Status,
+				PickupLocation: dto.PathLocationResponse{
+					Name: res.PickupLocation.Name,
+					Lat:  res.PickupLocation.Lat,
+					Lng:  res.PickupLocation.Lng,
+				},
+				DropoffLocation: dto.PathLocationResponse{
+					Name: res.DropoffLocation.Name,
+					Lat:  res.DropoffLocation.Lat,
+					Lng:  res.DropoffLocation.Lng,
+				},
+				DistanceKm: distance,
+				Capacity:   trip.Capacity,
 				Driver: dto.UserResponse{
 					Name:           trip.Driver.Name,
 					ProfilePicture: trip.Driver.ProfilePicture,

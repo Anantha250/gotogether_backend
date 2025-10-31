@@ -834,7 +834,6 @@ func EstimateTripPrice(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
 // @Summary      Find and Join a Trip
 // @Description  Allows a passenger to search for an available trip that matches their pickup/dropoff and join it.
 // @Tags         Trips, Reservations
@@ -1469,7 +1468,6 @@ func CancelReservation(db *gorm.DB) fiber.Handler {
 	}
 }
 
-
 // @Summary      Cancel Trip
 // @Description  Allows a driver to cancel their trip. Refunds all passengers and triggers emergency requests for confirmed bookings.
 // @Tags         Trips
@@ -1617,7 +1615,6 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 		return c.Status(fiber.StatusOK).JSON(resp)
 	}
 }
-
 
 func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {

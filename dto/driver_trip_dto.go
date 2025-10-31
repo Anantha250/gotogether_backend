@@ -5,7 +5,7 @@ import "time"
 type DriverTripResponse struct {
 	TripID             uint                  `json:"trip_id"`
 	Status             string                `json:"status"`
-	PathName           string                `json:"path_name"`
+	PathLocations      []PathLocationResponse  `json:"path_locations"`
 	Capacity           int                   `json:"capacity"`
 	Driver             UserResponse          `json:"driver"`
 	DriverVehicle      DriverVehicleResponse `json:"driver_vehicle"`
