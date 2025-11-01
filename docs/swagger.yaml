@@ -299,6 +299,10 @@ definitions:
               $ref: '#/definitions/models.LocationSwagger'
             pickup_location_id:
               type: integer
+            route_locations:
+              items:
+                $ref: '#/definitions/models.LocationSwagger'
+              type: array
             seats:
               type: integer
             status:

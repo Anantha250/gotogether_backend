@@ -494,19 +494,6 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 // @Failure      404  {object}  ErrorResponse      "Trip not found"
 // @Failure      500  {object}  ErrorResponse      "Internal server error"
 // @Router       /trips/view/{id} [get]
-// GetTripByID godoc
-// @Summary      Get trip by ID
-// @Description  Retrieve detailed info of a trip by its ID
-// @Tags         Trips
-// @Accept       json
-// @Produce      json
-// @Param        id   path      int  true  "Trip ID"
-// @Success      200  {object}  TripDetailResponse  "Trip details"
-// @Failure      400  {object}  ErrorResponse      "Invalid trip ID"
-// @Failure      403  {object}  map[string]interface{} "Unauthorized access to this trip"
-// @Failure      404  {object}  ErrorResponse      "Trip not found"
-// @Failure      500  {object}  ErrorResponse      "Internal server error"
-// @Router       /trips/view/{id} [get]
 func GetTripByID(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		idStr := c.Params("id")
@@ -631,8 +618,6 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		return c.JSON(resp)
 	}
 }
-
-
 
 
 // GetLocationsByIDs godoc

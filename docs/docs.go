@@ -2735,6 +2735,12 @@ const docTemplate = `{
                             "pickup_location_id": {
                                 "type": "integer"
                             },
+                            "route_locations": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/definitions/models.LocationSwagger"
+                                }
+                            },
                             "seats": {
                                 "type": "integer"
                             },
