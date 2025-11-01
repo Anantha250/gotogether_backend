@@ -494,6 +494,19 @@ func GetALLTrips(db *gorm.DB) fiber.Handler {
 // @Failure      404  {object}  ErrorResponse      "Trip not found"
 // @Failure      500  {object}  ErrorResponse      "Internal server error"
 // @Router       /trips/view/{id} [get]
+// GetTripByID godoc
+// @Summary      Get trip by ID
+// @Description  Retrieve detailed info of a trip by its ID
+// @Tags         Trips
+// @Accept       json
+// @Produce      json
+// @Param        id   path      int  true  "Trip ID"
+// @Success      200  {object}  TripDetailResponse  "Trip details"
+// @Failure      400  {object}  ErrorResponse      "Invalid trip ID"
+// @Failure      403  {object}  map[string]interface{} "Unauthorized access to this trip"
+// @Failure      404  {object}  ErrorResponse      "Trip not found"
+// @Failure      500  {object}  ErrorResponse      "Internal server error"
+// @Router       /trips/view/{id} [get]
 func GetTripByID(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		idStr := c.Params("id")
@@ -507,9 +520,8 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		var trip models.Trip
 		err = db.
 			Preload("Path", func(db *gorm.DB) *gorm.DB {
-				return db.Preload("Locations", func(db *gorm.DB) *gorm.DB {
-					return db.Order("path_locations.order_index ASC")
-				})
+
+				return db.Preload("Locations")
 			}).
 			Preload("Driver").
 			Preload("DriverVehicle.Driver").
@@ -517,7 +529,6 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				return db.Preload("Passenger")
 			}).
 			First(&trip, tripID).Error
-
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
@@ -550,11 +561,11 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			idxByID[loc.ID] = i
 		}
 
-		response := TripDetailResponse{
+		resp := TripDetailResponse{
 			ID:                 tripSwagger.ID,
 			Driver:             tripSwagger.Driver,
 			DriverProfile:      trip.Driver.ProfilePicture,
-			Path:               tripSwagger.Path,
+			Path:               tripSwagger.Path,           
 			DriverVehicle:      tripSwagger.DriverVehicle,
 			Amount:             tripSwagger.Amount,
 			Status:             tripSwagger.Status,
@@ -596,7 +607,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				}
 			}
 
-			res := struct {
+			resOut := struct {
 				models.ReservationSwagger
 				PickupLocationID   uint                     `json:"pickup_location_id"`
 				DropoffLocationID  uint                     `json:"dropoff_location_id"`
@@ -614,10 +625,10 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				PassengerProfile:   r.Passenger.ProfilePicture,
 			}
 
-			response.Reservations = append(response.Reservations, res)
+			resp.Reservations = append(resp.Reservations, resOut)
 		}
 
-		return c.JSON(response)
+		return c.JSON(resp)
 	}
 }
 
