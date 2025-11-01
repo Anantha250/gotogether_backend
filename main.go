@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/cloudinary/cloudinary-go/v2"
 	"github.com/joho/godotenv"
@@ -72,10 +73,27 @@ func main() {
 
 	c := cron.New()
 
-    c.AddFunc("0 0 * * *", func() { 
-        fmt.Println("Running Daily Matcher Cron Job...")
-        services.MatchDeclarativeTrips(db) 
-    })
+	// Reset runs at midnight (00:00) - highest priority
+	c.AddFunc("0 0 * * *", func() {
+		fmt.Println("Running Daily Matcher Cron Job...")
+		services.CleanOldPackages(db)
+		services.ResetPackageStatus(db)
+		// services.MatchDeclarativeTrips(db)
+	})
+
+	// Match runs every 30 minutes, but skip if it's exactly midnight (let Reset run first)
+	c.AddFunc("*/30 * * * *", func() {
+		now := time.Now()
+		// Skip if it's exactly midnight - Reset will handle this time
+		if now.Hour() == 0 && now.Minute() == 0 {
+			fmt.Println("Skipping MatchOfferWithRequest at midnight - ResetPackageStatus takes priority")
+			return
+		}
+		fmt.Println("Running Match Offer With Request Cron Job...")
+		services.MatchOfferWithRequest(db)
+	})
+
+	// c.Start() // Uncomment this line to enable cron jobs
 
 	app.Get("/swagger/*", fiberSwagger.WrapHandler)
 
