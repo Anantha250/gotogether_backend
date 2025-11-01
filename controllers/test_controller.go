@@ -34,7 +34,7 @@ func AddDriverAccount(db *gorm.DB) fiber.Handler {
 		return c.JSON(fiber.Map{
 			"user":    user.Name,
 			"user_id": driver.UserID,
-			"license": driver.DrivingLicense,
+			"license": driver.DrivingLicensePath,
 		})
 	}
 }
@@ -237,7 +237,7 @@ func create_new_path_with_locations(locationIDs []uint, db *gorm.DB) (*models.Pa
 		pathLocation := &models.PathLocation{
 			PathID:     newPath.ID, // This will now have the real ID (not 0)
 			LocationID: locID,
-			Order:      i, // set order like order of path in list
+			OrderNo:    i, // set order like order of path in list
 		}
 		if err := db.Create(&pathLocation).Error; err != nil {
 			return nil, err
@@ -287,7 +287,7 @@ func GetPathWithLocations(db *gorm.DB, pathID uint) (*dto.PathResponse, error) {
 		Select("locations.id, locations.name"). // Select location ID and name
 		Joins("JOIN path_locations ON path_locations.location_id = locations.id").
 		Where("path_locations.path_id = ?", pathID).
-		Order("path_locations.order ASC").
+		Order("path_locations.order_no ASC").
 		Scan(&locations).Error; err != nil {
 		return nil, err
 	}

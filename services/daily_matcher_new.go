@@ -47,7 +47,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		var passengerRequests []models.PassengerRequest
 		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
 			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
-			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order < dropoff_pl.order",
+			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order_no < dropoff_pl.order_no",
 				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
 			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
 			fmt.Println("Error fetching passenger requests:", err)

@@ -13,7 +13,7 @@ func GetPathWithOrderedLocations(db *gorm.DB, pathID uint) (*models.Path, error)
 	if err := db.Preload("Locations", func(db *gorm.DB) *gorm.DB {
 		return db.Joins("JOIN path_locations ON path_locations.location_id = locations.id").
 			Where("path_locations.path_id = ?", pathID).
-			Order("path_locations.order ASC")
+			Order("path_locations.order_no ASC")
 	}).First(&path, pathID).Error; err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func GetPathForResponse(db *gorm.DB, pathID uint) (*dto.PathResponse, error) {
 		Select("locations.id, locations.name"). // Select location ID and name
 		Joins("JOIN path_locations ON path_locations.location_id = locations.id").
 		Where("path_locations.path_id = ?", pathID).
-		Order("path_locations.order ASC").
+		Order("path_locations.order_no ASC").
 		Scan(&locations).Error; err != nil {
 		return nil, err
 	}
