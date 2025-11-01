@@ -519,6 +519,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
 		}
 
+		// auth
 		if trip.DriverID != userID {
 			authorized := false
 			for _, res := range trip.Reservations {
@@ -532,12 +533,20 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 		}
 
+		// แปลง trip หลัก
 		tripSwagger := MapTripToSwagger(trip)
+
+		// 🔑 สร้าง map จาก reservation_id -> swagger
+		resSwaggerByID := make(map[uint]models.ReservationSwagger)
+		for _, rs := range tripSwagger.Reservations {
+			// สมมติ models.ReservationSwagger มีฟิลด์ ID นะ
+			resSwaggerByID[rs.ID] = rs
+		}
 
 		response := TripDetailResponse{
 			ID:                 tripSwagger.ID,
 			Driver:             tripSwagger.Driver,
-			DriverProfile:   trip.Driver.ProfilePicture,
+			DriverProfile:      trip.Driver.ProfilePicture,
 			Path:               tripSwagger.Path,
 			DriverVehicle:      tripSwagger.DriverVehicle,
 			Amount:             tripSwagger.Amount,
@@ -550,24 +559,34 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			TripType:           tripSwagger.TripType,
 		}
 
-		for i, r := range trip.Reservations {
+		for _, r := range trip.Reservations {
+			base, ok := resSwaggerByID[r.ID]
+			if !ok {
+				base = models.ReservationSwagger{
+					ID:        r.ID,
+					Passenger: tripSwagger.Driver,
+				}
+			}
+
 			res := struct {
 				models.ReservationSwagger
-				PickupLocationID  uint `json:"pickup_location_id"`
-				DropoffLocationID uint `json:"dropoff_location_id"`
+				PickupLocationID  uint   `json:"pickup_location_id"`
+				DropoffLocationID uint   `json:"dropoff_location_id"`
 				PassengerProfile  string `json:"passenger_profile_picture_url,omitempty"`
 			}{
-				ReservationSwagger: tripSwagger.Reservations[i],
+				ReservationSwagger: base,
 				PickupLocationID:   r.PickupLocationID,
 				DropoffLocationID:  r.DropoffLocationID,
 				PassengerProfile:   r.Passenger.ProfilePicture,
 			}
+
 			response.Reservations = append(response.Reservations, res)
 		}
 
 		return c.JSON(response)
 	}
 }
+
 
 // GetLocationsByIDs godoc
 // @Summary      Get multiple locations by IDs
