@@ -32,7 +32,7 @@ import (
 
 	database "Softdev_Backend/database"
 	Router "Softdev_Backend/router"
-	services "Softdev_Backend/service"
+	services "Softdev_Backend/services"
 
 	_ "Softdev_Backend/docs"
 

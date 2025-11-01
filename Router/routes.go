@@ -10,7 +10,7 @@ import (
 
 	Controller "Softdev_Backend/controllers"
 	Middleware "Softdev_Backend/middleware"
-	services "Softdev_Backend/service"
+	"Softdev_Backend/services"
 )
 
 func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.App {
