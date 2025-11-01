@@ -3,14 +3,15 @@ package controllers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 
-	"Softdev_Backend/middleware" 
 	"Softdev_Backend/config"
+	"Softdev_Backend/middleware"
 	"Softdev_Backend/models"
 
 	"github.com/gofiber/fiber/v2"
@@ -19,6 +20,7 @@ import (
 
 func GoogleLogin(c *fiber.Ctx) error {
 	url := config.GetGoogleOauthConfig().AuthCodeURL("random-state", oauth2.AccessTypeOffline)
+	fmt.Println("DEBUG GOOGLE LOGIN URL:", url)
 	return c.Redirect(url, fiber.StatusTemporaryRedirect)
 }
 
