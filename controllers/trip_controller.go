@@ -534,6 +534,8 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		}
 
 
+		tripSwagger := MapTripToSwagger(trip)
+
 		if len(trip.Reservations) > 0 {
 			var currentReservation *models.Reservation
 			for i := range trip.Reservations {
@@ -543,33 +545,29 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				}
 			}
 
-			if currentReservation != nil {
-				pickupID := currentReservation.PickupLocationID
-				dropoffID := currentReservation.DropoffLocationID
+		if currentReservation != nil {
+			pickupID := currentReservation.PickupLocationID
+			dropoffID := currentReservation.DropoffLocationID
 
-				pickupIdx := -1
-				dropIdx := -1
-				for i, loc := range trip.Path.Locations {
-					if loc.ID == pickupID {
-						pickupIdx = i
-					}
-					if loc.ID == dropoffID {
-						dropIdx = i
-					}
+			pIdx, dIdx := -1, -1
+			for i, loc := range tripSwagger.Path.Locations {
+				if loc.ID == pickupID {
+					pIdx = i
 				}
-
-				if pickupIdx != -1 && dropIdx != -1 && pickupIdx > dropIdx {
-					reversed := make([]*models.Location, len(trip.Path.Locations))
-					for i, loc := range trip.Path.Locations {
-						reversed[len(trip.Path.Locations)-1-i] = loc
-					}
-					trip.Path.Locations = reversed
+				if loc.ID == dropoffID {
+					dIdx = i
 				}
+			}
 
+			if pIdx != -1 && dIdx != -1 && pIdx > dIdx {
+				rev := make([]models.LocationSwagger, len(tripSwagger.Path.Locations))
+				for i, loc := range tripSwagger.Path.Locations {
+					rev[len(rev)-1-i] = loc
+				}
+				tripSwagger.Path.Locations = rev
 			}
 		}
-
-		tripSwagger := MapTripToSwagger(trip)
+	}
 
 		resSwaggerByID := make(map[uint]models.ReservationSwagger)
 		for _, rs := range tripSwagger.Reservations {
