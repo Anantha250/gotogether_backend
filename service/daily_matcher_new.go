@@ -140,10 +140,10 @@ func ResetPackageStatus(db *gorm.DB) {
 
 	// Vehicle type to refund amount mapping (like Python dict)
 	refundAmounts := map[string]int64{
-		"car":        50,
-		"suv":        60,
+		"car":        33,
+		"suv":        58,
 		"van":        70,
-		"motorcycle": 30,
+		"motorcycle": 21,
 		"truck":      80,
 	}
 
