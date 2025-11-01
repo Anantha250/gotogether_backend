@@ -506,12 +506,12 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 
 		var trip models.Trip
 		err = db.
-			Preload("Path", func(db *gorm.DB) *gorm.DB {
-					return db.Preload("Locations", func(tx *gorm.DB) *gorm.DB {
-						return tx.
-							Joins("JOIN path_locations pl ON pl.location_id = locations.id").
-							Order("pl.order_no ASC")
-					})
+			Preload("Path", func(tx *gorm.DB) *gorm.DB {
+				return tx.
+					Preload("PathLocations", func(tx2 *gorm.DB) *gorm.DB {
+						return tx2.Order("order_no ASC")
+					}).
+					Preload("PathLocations.Location")
 			}).
 			Preload("Driver").
 			Preload("DriverVehicle.Driver").
@@ -519,6 +519,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 				return db.Preload("Passenger")
 			}).
 			First(&trip, tripID).Error
+
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Trip not found"})
@@ -539,6 +540,17 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 		}
 
+		if trip.Path.ID != 0 && len(trip.Path.PathLocations) > 0 {
+			ordered := make([]*models.Location, 0, len(trip.Path.PathLocations))
+			for i := range trip.Path.PathLocations {
+				pl := trip.Path.PathLocations[i]
+				loc := pl.Location    
+				locCopy := loc             
+				ordered = append(ordered, &locCopy)
+			}
+			trip.Path.Locations = ordered
+		}
+
 		tripSwagger := MapTripToSwagger(trip)
 
 		resSwaggerByID := make(map[uint]models.ReservationSwagger)
@@ -555,7 +567,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			ID:                 tripSwagger.ID,
 			Driver:             tripSwagger.Driver,
 			DriverProfile:      trip.Driver.ProfilePicture,
-			Path:               tripSwagger.Path,           
+			Path:               tripSwagger.Path,
 			DriverVehicle:      tripSwagger.DriverVehicle,
 			Amount:             tripSwagger.Amount,
 			Status:             tripSwagger.Status,
@@ -599,12 +611,12 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 
 			resOut := struct {
 				models.ReservationSwagger
-				PickupLocationID   uint                     `json:"pickup_location_id"`
-				DropoffLocationID  uint                     `json:"dropoff_location_id"`
-				PickupLocation     models.LocationSwagger   `json:"pickup_location"`
-				DropoffLocation    models.LocationSwagger   `json:"dropoff_location"`
-				RouteLocations     []models.LocationSwagger `json:"route_locations"`
-				PassengerProfile   string                   `json:"passenger_profile_picture_url,omitempty"`
+				PickupLocationID  uint                     `json:"pickup_location_id"`
+				DropoffLocationID uint                     `json:"dropoff_location_id"`
+				PickupLocation    models.LocationSwagger   `json:"pickup_location"`
+				DropoffLocation   models.LocationSwagger   `json:"dropoff_location"`
+				RouteLocations    []models.LocationSwagger `json:"route_locations"`
+				PassengerProfile  string                   `json:"passenger_profile_picture_url,omitempty"`
 			}{
 				ReservationSwagger: base,
 				PickupLocationID:   r.PickupLocationID,
@@ -621,6 +633,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		return c.JSON(resp)
 	}
 }
+
 
 
 // GetLocationsByIDs godoc
