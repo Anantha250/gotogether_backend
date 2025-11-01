@@ -564,8 +564,23 @@ func GetBankAccount(db *gorm.DB) fiber.Handler {
 
 		var driver models.Driver
 		if err := db.Where("user_id = ?", userID).First(&driver).Error; err != nil {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-				"error": "Driver not found",
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+					"error": "Driver not found",
+				})
+			}
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "Failed to fetch driver",
+			})
+		}
+
+		if driver.BankAccountNumber == "" {
+			return c.JSON(fiber.Map{
+				"bank_account_name":   "",
+				"bank_account_number": "",
+				"bank_name":           "",
+				"bank_code":           "",
+				"message":             "No bank account linked yet",
 			})
 		}
 
