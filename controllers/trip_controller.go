@@ -121,9 +121,12 @@ type TripDetailResponse struct {
 	DriverProfile      string                       `json:"driver_profile_picture_url,omitempty"`
 	Reservations       []struct {
 		models.ReservationSwagger
-		PickupLocationID  uint `json:"pickup_location_id"`
-		DropoffLocationID uint `json:"dropoff_location_id"`
-		PassengerProfile   string                       `json:"passenger_profile_picture_url,omitempty"`
+		PickupLocationID  uint                     `json:"pickup_location_id"`
+		DropoffLocationID uint                     `json:"dropoff_location_id"`
+		PickupLocation    models.LocationSwagger   `json:"pickup_location"`
+		DropoffLocation   models.LocationSwagger   `json:"dropoff_location"`
+		RouteLocations    []models.LocationSwagger `json:"route_locations"`
+		PassengerProfile  string                   `json:"passenger_profile_picture_url,omitempty"`
 	} `json:"reservations"`
 	TripType string `json:"trip_type"`
 }
@@ -502,9 +505,12 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		userID := c.Locals("user_id").(uint)
 
 		var trip models.Trip
-		err = db.Preload("Path", func(db *gorm.DB) *gorm.DB {
-			return db.Preload("Locations")
-		}).
+		err = db.
+			Preload("Path", func(db *gorm.DB) *gorm.DB {
+				return db.Preload("Locations", func(db *gorm.DB) *gorm.DB {
+					return db.Order("path_locations.order_index ASC")
+				})
+			}).
 			Preload("Driver").
 			Preload("DriverVehicle.Driver").
 			Preload("Reservations", func(db *gorm.DB) *gorm.DB {
@@ -519,7 +525,6 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
 		}
 
-		// auth เดิม
 		if trip.DriverID != userID {
 			authorized := false
 			for _, res := range trip.Reservations {
@@ -533,48 +538,16 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 		}
 
-		var resForDirection *models.Reservation
-
-		for i := range trip.Reservations {
-			if trip.Reservations[i].PassengerID == userID {
-				resForDirection = &trip.Reservations[i]
-				break
-			}
-		}
-
-		if resForDirection == nil && len(trip.Reservations) > 0 {
-			resForDirection = &trip.Reservations[0]
-		}
-
-		if resForDirection != nil {
-			pickupID := resForDirection.PickupLocationID
-			dropoffID := resForDirection.DropoffLocationID
-
-			pickupIdx := -1
-			dropIdx := -1
-			for i, loc := range trip.Path.Locations {
-				if loc.ID == pickupID {
-					pickupIdx = i
-				}
-				if loc.ID == dropoffID {
-					dropIdx = i
-				}
-			}
-
-			if pickupIdx != -1 && dropIdx != -1 && pickupIdx > dropIdx {
-				reversed := make([]*models.Location, len(trip.Path.Locations))
-				for i, loc := range trip.Path.Locations {
-					reversed[len(trip.Path.Locations)-1-i] = loc
-				}
-				trip.Path.Locations = reversed
-			}
-		}
-
 		tripSwagger := MapTripToSwagger(trip)
 
 		resSwaggerByID := make(map[uint]models.ReservationSwagger)
 		for _, rs := range tripSwagger.Reservations {
 			resSwaggerByID[rs.ID] = rs
+		}
+
+		idxByID := make(map[uint]int)
+		for i, loc := range tripSwagger.Path.Locations {
+			idxByID[loc.ID] = i
 		}
 
 		response := TripDetailResponse{
@@ -596,21 +569,48 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		for _, r := range trip.Reservations {
 			base, ok := resSwaggerByID[r.ID]
 			if !ok {
-				base = models.ReservationSwagger{
-					ID:        r.ID,
-					Passenger: tripSwagger.Driver,
+				base = models.ReservationSwagger{ID: r.ID}
+			}
+
+			pIdx, pOK := idxByID[r.PickupLocationID]
+			dIdx, dOK := idxByID[r.DropoffLocationID]
+
+			var pickupObj, dropoffObj models.LocationSwagger
+			if pOK {
+				pickupObj = tripSwagger.Path.Locations[pIdx]
+			}
+			if dOK {
+				dropoffObj = tripSwagger.Path.Locations[dIdx]
+			}
+
+			routeSeg := make([]models.LocationSwagger, 0)
+			if pOK && dOK {
+				if pIdx <= dIdx {
+					for i := pIdx; i <= dIdx; i++ {
+						routeSeg = append(routeSeg, tripSwagger.Path.Locations[i])
+					}
+				} else {
+					for i := pIdx; i >= dIdx; i-- {
+						routeSeg = append(routeSeg, tripSwagger.Path.Locations[i])
+					}
 				}
 			}
 
 			res := struct {
 				models.ReservationSwagger
-				PickupLocationID  uint   `json:"pickup_location_id"`
-				DropoffLocationID uint   `json:"dropoff_location_id"`
-				PassengerProfile  string `json:"passenger_profile_picture_url,omitempty"`
+				PickupLocationID   uint                     `json:"pickup_location_id"`
+				DropoffLocationID  uint                     `json:"dropoff_location_id"`
+				PickupLocation     models.LocationSwagger   `json:"pickup_location"`
+				DropoffLocation    models.LocationSwagger   `json:"dropoff_location"`
+				RouteLocations     []models.LocationSwagger `json:"route_locations"`
+				PassengerProfile   string                   `json:"passenger_profile_picture_url,omitempty"`
 			}{
 				ReservationSwagger: base,
 				PickupLocationID:   r.PickupLocationID,
 				DropoffLocationID:  r.DropoffLocationID,
+				PickupLocation:     pickupObj,
+				DropoffLocation:    dropoffObj,
+				RouteLocations:     routeSeg,
 				PassengerProfile:   r.Passenger.ProfilePicture,
 			}
 
@@ -620,6 +620,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		return c.JSON(response)
 	}
 }
+
 
 
 
