@@ -10,6 +10,7 @@ import (
 
 	Controller "Softdev_Backend/controllers"
 	Middleware "Softdev_Backend/middleware"
+	"Softdev_Backend/services"
 )
 
 func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.App {
@@ -157,5 +158,30 @@ func Route(db *gorm.DB, cld *cloudinary.Cloudinary, rdc *redis.Client) *fiber.Ap
 		noti.Post("/create", Controller.CreateNotification(db)) //Create notification for user (for testing purposes)
 	}
 
+	// ใช้ test
+	// ####################################################################
+	app.Post("/test/add-driver-package", Controller.AddDriverPackage(db))
+	app.Get("/test/driver-package", Controller.GetDriverPackage(db))
+	app.Post("/test/add-passenger-package", Controller.AddPassengerPackage(db))
+	app.Post("/test/create-path", Controller.CreatePath(db))
+	app.Post("/test/add-driver-acc", Controller.AddDriverAccount(db))
+	app.Get("/test/path", Controller.GetPath(db))
+
+	app.Get("/test/test_endpoint", Controller.TestEndpoint(db))
+	app.Get("/test/daily_match", func(c *fiber.Ctx) error {
+		services.MatchOfferWithRequest(db)
+		return c.SendString("Daily match executed")
+	})
+	app.Get("/test/reset_package", func(c *fiber.Ctx) error {
+		services.ResetPackageStatus(db)
+		return c.SendString("Package status reset executed")
+	})
+	app.Get("/test/clean_old_packages", func(c *fiber.Ctx) error {
+		services.CleanOldPackages(db)
+		return c.SendString("Clean old packages executed")
+	})
+	// ####################################################################
+
+	app.Post("/driver/add-vehicle", Middleware.JWT_Handler(), Controller.AddVehicle(db))
 	return app
 }

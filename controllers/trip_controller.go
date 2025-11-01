@@ -151,7 +151,7 @@ type MyReservationResponse struct {
 	DropoffLocation *models.LocationSwagger      `json:"dropoff_location,omitempty"`
 	TripType        string                       `json:"trip_type"`
 
-	TripStatus      string                       `json:"trip_status"`
+	TripStatus string `json:"trip_status"`
 }
 
 // CreateTrip godoc
@@ -544,8 +544,8 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			ordered := make([]*models.Location, 0, len(trip.Path.PathLocations))
 			for i := range trip.Path.PathLocations {
 				pl := trip.Path.PathLocations[i]
-				loc := pl.Location    
-				locCopy := loc             
+				loc := pl.Location
+				locCopy := loc
 				ordered = append(ordered, &locCopy)
 			}
 			trip.Path.Locations = ordered
@@ -633,8 +633,6 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		return c.JSON(resp)
 	}
 }
-
-
 
 // GetLocationsByIDs godoc
 // @Summary      Get multiple locations by IDs
@@ -775,10 +773,10 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 				DropoffLocationID:  r.DropoffLocationID,
 				TripType:           r.Trip.TripType,
 
-				PassengerProfile:   r.Passenger.ProfilePicture,
-				DriverProfile:      r.Trip.Driver.ProfilePicture,
+				PassengerProfile: r.Passenger.ProfilePicture,
+				DriverProfile:    r.Trip.Driver.ProfilePicture,
 
-				TripStatus:         r.Trip.Status,
+				TripStatus: r.Trip.Status,
 			}
 
 			if r.Passenger.ID != 0 {
@@ -929,7 +927,6 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		if req.SeatsRequired == 0 {
 			req.SeatsRequired = 1
 		}
-		
 
 		if err := validate.Struct(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
@@ -987,8 +984,8 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		}
 
 		if foundTrip.DriverID == passengerID {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-			"error": "you cannot join your own trip",
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"error": "you cannot join your own trip",
 			})
 		}
 
@@ -1007,12 +1004,10 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			if err := tx.First(&passenger, passengerID).Error; err != nil {
 				return errors.New("passenger not found")
 			}
-
 			totalAmount := tripToBook.Amount * float64(req.SeatsRequired)
 			if float64(passenger.Balance) < totalAmount {
 				return errors.New("insufficient balance")
 			}
-
 			passenger.Balance -= int64(totalAmount)
 			if err := tx.Save(&passenger).Error; err != nil {
 				return errors.New("failed to deduct balance")
@@ -1037,9 +1032,9 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			payTxn := models.Transaction{
 				UserID:    passenger.ID,
 				Amount:    int64(totalAmount),
-				Type:      "payment_to_escrow",  
+				Type:      "payment_to_escrow",
 				Status:    "success",
-				RelatedID: &reservation.ID,  
+				RelatedID: &reservation.ID,
 			}
 
 			if err := tx.Create(&payTxn).Error; err != nil {
@@ -1176,7 +1171,6 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 					return errors.New("failed to create refund transaction")
 				}
 
-
 				tripToUpdate.Capacity += 1
 				if tripToUpdate.Status == "booked" && tripToUpdate.Capacity > 0 {
 					tripToUpdate.Status = "available"
@@ -1306,7 +1300,9 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 // PassengerConfirmArrival godoc
 // @Summary      Confirm Passenger Arrival
 // @Description  Passenger confirms arrival at dropoff. If this is the last active reservation,
-//               the system will also mark missing passengers as no_show and complete the trip.
+//
+//	the system will also mark missing passengers as no_show and complete the trip.
+//
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
@@ -1408,13 +1404,11 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 					continue
 				}
 
-
 				if (r.Status == "confirmed" || r.Status == "") && r.BoardingTime == nil {
 					upd := map[string]interface{}{
 						"status":     "no_show",
 						"no_show_at": markTime,
 					}
-
 
 					if err := tx.Model(&r).Updates(upd).Error; err != nil {
 						return errors.New("failed to mark no_show for missing passenger")
@@ -1467,7 +1461,6 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
-
 
 func GetMyPaths(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
@@ -1770,7 +1763,6 @@ func FindNearestLocationHandler(db *gorm.DB) fiber.Handler {
 		if errLat != nil || errLng != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid latitude or longitude"})
 		}
-
 		nearestLocation, err := FindNearestLocation(db, lat, lng)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {

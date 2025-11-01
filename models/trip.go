@@ -31,26 +31,26 @@ type Trip struct {
 
 	ScheduledStartTime time.Time `json:"scheduled_start_time"`
 
-    Reservations []Reservation `gorm:"foreignKey:TripID"`
+	Reservations []Reservation `gorm:"foreignKey:TripID"`
 
 	TripType string `json:"trip_type" gorm:"default:'normal'"`
 }
 
 type TripSwagger struct {
-	ID                 uint                     `json:"id"`
-	Driver             *UserSwagger             `json:"driver,omitempty"`
-	Path               *PathSwagger             `json:"path,omitempty"`
-	PathID            uint                     `json:"path_id"`
-	DriverVehicle      *DriverVehicleSwagger    `json:"driver_vehicle,omitempty"`
-	Amount             float64                  `json:"amount"`
-	Status             string                   `json:"status"`
-	CarType            string                   `json:"car_type"`
-	Capacity           int                      `json:"capacity"`
-	DistanceKm         float64                  `json:"distance_km"`
-	DurationSec        int                      `json:"duration_sec"`
-	ScheduledStartTime time.Time                `json:"scheduled_start_time"`
-	Reservations       []ReservationSwagger     `json:"reservations,omitempty"`
-	TripType           string                   `json:"trip_type"`
+	ID                 uint                  `json:"id"`
+	Driver             *UserSwagger          `json:"driver,omitempty"`
+	Path               *PathSwagger          `json:"path,omitempty"`
+	PathID             uint                  `json:"path_id"`
+	DriverVehicle      *DriverVehicleSwagger `json:"driver_vehicle,omitempty"`
+	Amount             float64               `json:"amount"`
+	Status             string                `json:"status"`
+	CarType            string                `json:"car_type"`
+	Capacity           int                   `json:"capacity"`
+	DistanceKm         float64               `json:"distance_km"`
+	DurationSec        int                   `json:"duration_sec"`
+	ScheduledStartTime time.Time             `json:"scheduled_start_time"`
+	Reservations       []ReservationSwagger  `json:"reservations,omitempty"`
+	TripType           string                `json:"trip_type"`
 }
 
 type FindAndJoinTrip struct {
