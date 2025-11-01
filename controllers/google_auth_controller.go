@@ -60,12 +60,13 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 		c.Cookie(&fiber.Cookie{
 			Name:     "AuthToken",
 			Value:    jwtToken,
+			Path:     "/", 
 			Expires:  time.Now().Add(24 * time.Hour),
 			HTTPOnly: false,
 			SameSite: "Lax",
             Secure:   false,
 		})
 
-		return c.Redirect("http://localhost:5173/auth/callback?token=" + jwtToken)
+		return c.Redirect("http://localhost:5173/", fiber.StatusTemporaryRedirect)
 	}
 }
