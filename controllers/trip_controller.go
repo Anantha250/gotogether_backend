@@ -519,6 +519,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
 		}
 
+		// auth เดิม
 		if trip.DriverID != userID {
 			authorized := false
 			for _, res := range trip.Reservations {
@@ -529,6 +530,42 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 			if !authorized {
 				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "You are not authorized to view this trip"})
+			}
+		}
+
+
+		if len(trip.Reservations) > 0 {
+			var currentReservation *models.Reservation
+			for i := range trip.Reservations {
+				if trip.Reservations[i].PassengerID == userID {
+					currentReservation = &trip.Reservations[i]
+					break
+				}
+			}
+
+			if currentReservation != nil {
+				pickupID := currentReservation.PickupLocationID
+				dropoffID := currentReservation.DropoffLocationID
+
+				pickupIdx := -1
+				dropIdx := -1
+				for i, loc := range trip.Path.Locations {
+					if loc.ID == pickupID {
+						pickupIdx = i
+					}
+					if loc.ID == dropoffID {
+						dropIdx = i
+					}
+				}
+
+				if pickupIdx != -1 && dropIdx != -1 && pickupIdx > dropIdx {
+					reversed := make([]*models.Location, len(trip.Path.Locations))
+					for i, loc := range trip.Path.Locations {
+						reversed[len(trip.Path.Locations)-1-i] = loc
+					}
+					trip.Path.Locations = reversed
+				}
+
 			}
 		}
 
@@ -582,6 +619,7 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		return c.JSON(response)
 	}
 }
+
 
 
 // GetLocationsByIDs godoc
@@ -877,6 +915,7 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 		if req.SeatsRequired == 0 {
 			req.SeatsRequired = 1
 		}
+		
 
 		if err := validate.Struct(&req); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Validation failed: " + err.Error()})
@@ -931,6 +970,12 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 
 		if foundTrip.ID == 0 {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"message": "No suitable trips found."})
+		}
+
+		if foundTrip.DriverID == passengerID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "you cannot join your own trip",
+			})
 		}
 
 		var createdReservation models.Reservation
