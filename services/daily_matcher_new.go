@@ -59,11 +59,11 @@ func MatchOfferWithRequest(db *gorm.DB) {
 			continue
 		}
 		available_seats := uint(offer.AvailableSeats)
-		var total_price float32 = 0.0
+		var total_price float64 = 0.0
 		selected_requests := make([]*models.PassengerRequest, 0)
 		for _, request := range passengerRequests {
 			if request.SeatsRequired <= available_seats {
-				total_price += offer.PricePerSeat * float32(request.SeatsRequired)
+				total_price += float64(offer.PricePerSeat) * float64(request.SeatsRequired)
 				available_seats -= request.SeatsRequired
 				selected_requests = append(selected_requests, &request)
 			}
@@ -86,7 +86,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				Capacity:           int(available_seats),
 				Status:             "booked",
 				ScheduledStartTime: start_time,
-				Amount:             float64(total_price),
+				Amount:             total_price,
 				// Type:               "daily" or "package",
 			}
 			fmt.Println(trip.ScheduledStartTime)
@@ -102,7 +102,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 					PassengerID:       req.PassengerID,
 					Status:            "confirmed",
 					EscrowStatus:      "pending",
-					Amount:            float64(offer.PricePerSeat * float32(req.SeatsRequired)),
+					Amount:            float64(offer.PricePerSeat) * float64(req.SeatsRequired),
 					Seats:             int(req.SeatsRequired),
 					DropoffLocationID: req.DropoffLocationID,
 					// DailyPackageID:    &req.ID, // ไม่ work รอแก้ไข

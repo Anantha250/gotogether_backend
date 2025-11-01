@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	Models "Softdev_Backend/models"
+	models "Softdev_Backend/models"
 )
 
 func StartPackageStatusUpdater(db *gorm.DB) {
@@ -23,7 +23,7 @@ func updatePackageStatuses(db *gorm.DB) {
 	startTime := now.Add(-30 * time.Minute)
 	endTime := now.Add(30 * time.Minute)
 
-	var driverPackages []Models.DriverPackage
+	var driverPackages []models.DriverPackage
 	if err := db.Where("time BETWEEN ? AND ? AND status = ?", startTime, endTime, false).Find(&driverPackages).Error; err != nil {
 		fmt.Println("Error fetching packages:", err)
 		return
@@ -31,12 +31,12 @@ func updatePackageStatuses(db *gorm.DB) {
 	for _, pkg := range driverPackages {
 		// Update package status logic here
 		pkg.Status = true
-		startTime := pkg.Time.Add(-30 * time.Minute)
-		endTime := pkg.Time.Add(30 * time.Minute)
+		startTime := time.Time(pkg.Time).Add(-30 * time.Minute)
+		endTime := time.Time(pkg.Time).Add(30 * time.Minute)
 		// find PassengerPackages that their time with in past 30 minutes to 30 minutes ahead of Time in DriverPackage
 		// and their PickupLocation and DropoffLocation are in the path with pickup order < dropoff order
 		// and number of selected package must not > Capacity in DriverPackage
-		var passengerPackages []Models.PassengerPackage
+		var passengerPackages []models.PassengerPackage
 		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_packages.pickup_location_id AND pickup_pl.path_id = ?", pkg.PathID).
 			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_packages.dropoff_location_id AND dropoff_pl.path_id = ?", pkg.PathID).
 			Where("passenger_packages.time BETWEEN ? AND ? AND passenger_packages.status = ? AND pickup_pl.order < dropoff_pl.order", startTime, endTime, false).
