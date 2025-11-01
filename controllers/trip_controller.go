@@ -507,8 +507,10 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 		var trip models.Trip
 		err = db.
 			Preload("Path", func(db *gorm.DB) *gorm.DB {
-
-				return db.Preload("Locations")
+				return db.Preload("Locations", func(tx *gorm.DB) *gorm.DB {
+					return tx.Joins("JOIN path_locations pl ON pl.location_id = locations.id AND pl.path_id = paths.id").
+              			  Order("pl.order_no ASC") 
+       			 })
 			}).
 			Preload("Driver").
 			Preload("DriverVehicle.Driver").
