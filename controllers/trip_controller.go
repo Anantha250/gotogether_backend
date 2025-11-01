@@ -519,7 +519,6 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Database error: " + err.Error()})
 		}
 
-		// auth
 		if trip.DriverID != userID {
 			authorized := false
 			for _, res := range trip.Reservations {
@@ -533,13 +532,10 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 		}
 
-		// แปลง trip หลัก
 		tripSwagger := MapTripToSwagger(trip)
 
-		// 🔑 สร้าง map จาก reservation_id -> swagger
 		resSwaggerByID := make(map[uint]models.ReservationSwagger)
 		for _, rs := range tripSwagger.Reservations {
-			// สมมติ models.ReservationSwagger มีฟิลด์ ID นะ
 			resSwaggerByID[rs.ID] = rs
 		}
 
