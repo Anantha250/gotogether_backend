@@ -152,6 +152,7 @@ type MyReservationResponse struct {
 	TripType        string                       `json:"trip_type"`
 
 	TripStatus string `json:"trip_status"`
+	TripPath   *models.PathSwagger `json:"trip_path"`
 }
 
 // CreateTrip godoc
@@ -743,6 +744,8 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 			Preload("Trip").
 			Preload("Trip.Driver").
 			Preload("Trip.DriverVehicle").
+			Preload("Trip.Path").
+			Preload("Trip.Path.Locations").
 			Preload("PickupLocation").
 			Preload("DropoffLocation").
 			Preload("Passenger").
@@ -816,6 +819,14 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 				Name: r.DropoffLocation.Name,
 				Lat:  r.DropoffLocation.Lat,
 				Lng:  r.DropoffLocation.Lng,
+			}
+			
+		if r.Trip.Path.ID != 0 {
+				res.TripPath = &models.PathSwagger{
+					ID:        r.Trip.Path.ID,
+					Name:      r.Trip.Path.Name,
+					Locations: mapLocationsToSwagger(r.Trip.Path.Locations),
+				}
 			}
 
 			result[i] = res
