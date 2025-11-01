@@ -61,7 +61,6 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 			Name:     "AuthToken",
 			Value:    jwtToken,
 			Path:     "/",
-			Domain:   "localhost",
 			Expires:  time.Now().Add(24 * time.Hour),
 			HTTPOnly: false,
 			SameSite: "Lax",
