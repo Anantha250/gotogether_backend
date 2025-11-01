@@ -1303,23 +1303,27 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 	}
 }
 
+// PassengerConfirmArrival godoc
 // @Summary      Confirm Passenger Arrival
-// @Description  Allows a passenger to confirm arrival at their dropoff location when close enough.
+// @Description  Passenger confirms arrival at dropoff. If this is the last active reservation,
+//               the system will also mark missing passengers as no_show and complete the trip.
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
-// @Param        id path int true "Trip ID"
+// @Param        id   path int true "Trip ID"
 // @Param        body body LocationConfirmationByIDRequest true "Current Location ID"
 // @Success      200 {object} map[string]string "Arrival confirmed successfully"
 // @Failure      400 {object} map[string]string "Invalid request or location"
 // @Failure      404 {object} map[string]string "Reservation not found"
 // @Failure      409 {object} map[string]string "Invalid state or too far from destination"
 // @Router       /trips/confirm/{id}/passenger [post]
+// @Security     BearerAuth
 func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerUserID := c.Locals("user_id").(uint)
+
 		tripID, err := c.ParamsInt("id")
-		if err != nil {
+		if err != nil || tripID <= 0 {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid trip ID"})
 		}
 
@@ -1329,22 +1333,25 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		}
 
 		err = db.Transaction(func(tx *gorm.DB) error {
-			var reservation models.Reservation
-			if err := tx.Preload("Trip.Driver").
+			var res models.Reservation
+			if err := tx.
+				Preload("Trip.Driver").
 				Preload("DropoffLocation").
 				Where("trip_id = ? AND passenger_id = ?", tripID, passengerUserID).
-				First(&reservation).Error; err != nil {
-				return errors.New("reservation not found for this trip")
+				First(&res).Error; err != nil {
+
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return errors.New("reservation not found for this trip")
+				}
+				return errors.New("database error while finding reservation")
 			}
 
-			if reservation.Trip.Status != "in_progress" {
+			if res.Trip.Status != "in_progress" && res.Trip.Status != "on_route" {
 				return errors.New("trip is not currently in progress")
 			}
-			if reservation.Status != "confirmed" {
+
+			if res.Status != "confirmed" && res.Status != "checked_in" {
 				return errors.New("reservation is not active")
-			}
-			if reservation.EscrowStatus == "released_to_driver" {
-				return errors.New("trip already completed")
 			}
 
 			var currentLoc models.Location
@@ -1352,52 +1359,108 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 				return errors.New("invalid current location ID")
 			}
 
-			distance := Haversine(currentLoc.Lat, currentLoc.Lng,
-				reservation.DropoffLocation.Lat, reservation.DropoffLocation.Lng)
-			if distance > 0.5 {
+			dist := Haversine(
+				currentLoc.Lat, currentLoc.Lng,
+				res.DropoffLocation.Lat, res.DropoffLocation.Lng,
+			)
+			if dist > 0.5 {
 				return errors.New("you are not close enough to the dropoff location")
 			}
 
 			now := time.Now()
-			reservation.DropoffTime = &now
-			reservation.Status = "completed"
-			reservation.EscrowStatus = "released_to_driver"
-			if err := tx.Save(&reservation).Error; err != nil {
+			updateData := map[string]interface{}{
+				"status":       "completed",
+				"dropoff_time": now,
+			}
+			updateData["escrow_status"] = "released_to_driver"
+
+			if err := tx.Model(&res).Updates(updateData).Error; err != nil {
 				return errors.New("failed to update reservation")
 			}
 
-			driver := reservation.Trip.Driver
-			driver.Balance += int64(reservation.Amount)
+			driver := res.Trip.Driver
+			driver.Balance += int64(res.Amount)
 			if err := tx.Save(&driver).Error; err != nil {
 				return errors.New("failed to credit driver")
 			}
 
 			txn := models.Transaction{
-			UserID:    driver.ID,
-			Amount:    int64(reservation.Amount),
-			Type:      "release_to_driver",
-			Status:    "success",
-			RelatedID: &reservation.ID,
+				UserID:    driver.ID,
+				Amount:    int64(res.Amount),
+				Type:      "release_to_driver",
+				Status:    "success",
+				RelatedID: &res.ID,
 			}
-
 			if err := tx.Create(&txn).Error; err != nil {
 				return errors.New("failed to create release_to_driver transaction")
 			}
 
+			var allRes []models.Reservation
+			if err := tx.
+				Where("trip_id = ?", tripID).
+				Find(&allRes).Error; err != nil {
+				return errors.New("failed to fetch trip reservations")
+			}
+
+			markTime := time.Now()
+
+			for _, r := range allRes {
+				if r.Status == "completed" || r.Status == "cancelled" || r.Status == "no_show" {
+					continue
+				}
+
+
+				if (r.Status == "confirmed" || r.Status == "") && r.BoardingTime == nil {
+					upd := map[string]interface{}{
+						"status":     "no_show",
+						"no_show_at": markTime,
+					}
+
+
+					if err := tx.Model(&r).Updates(upd).Error; err != nil {
+						return errors.New("failed to mark no_show for missing passenger")
+					}
+
+					if r.PassengerID != 0 {
+						_ = tx.Model(&models.User{}).
+							Where("id = ?", r.PassengerID).
+							Update("no_show_count", gorm.Expr("no_show_count + 1")).Error
+					}
+				}
+
+				if r.Status == "checked_in" && r.DropoffTime == nil {
+					if err := tx.Model(&r).Updates(map[string]interface{}{
+						"status":       "completed",
+						"dropoff_time": markTime,
+					}).Error; err != nil {
+						return errors.New("failed to complete checked_in passenger")
+					}
+				}
+			}
+
 			var remaining int64
-			tx.Model(&models.Reservation{}).
-				Where("trip_id = ? AND status != ?", tripID, "completed").
-				Count(&remaining)
+			if err := tx.Model(&models.Reservation{}).
+				Where("trip_id = ? AND status NOT IN ?", tripID,
+					[]string{"completed", "no_show", "cancelled"}).
+				Count(&remaining).Error; err != nil {
+				return errors.New("failed to count remaining reservations")
+			}
+
 			if remaining == 0 {
-				tx.Model(&models.Trip{}).Where("id = ?", tripID).
-					Update("status", "completed")
+				if err := tx.Model(&models.Trip{}).
+					Where("id = ?", tripID).
+					Update("status", "completed").Error; err != nil {
+					return errors.New("failed to complete trip")
+				}
 			}
 
 			return nil
 		})
 
 		if err != nil {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+				"error": err.Error(),
+			})
 		}
 
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
@@ -1405,6 +1468,7 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
+
 
 func GetMyPaths(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
