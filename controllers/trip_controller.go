@@ -533,41 +533,44 @@ func GetTripByID(db *gorm.DB) fiber.Handler {
 			}
 		}
 
+		var resForDirection *models.Reservation
 
-		tripSwagger := MapTripToSwagger(trip)
-
-		if len(trip.Reservations) > 0 {
-			var currentReservation *models.Reservation
-			for i := range trip.Reservations {
-				if trip.Reservations[i].PassengerID == userID {
-					currentReservation = &trip.Reservations[i]
-					break
-				}
-			}
-
-		if currentReservation != nil {
-			pickupID := currentReservation.PickupLocationID
-			dropoffID := currentReservation.DropoffLocationID
-
-			pIdx, dIdx := -1, -1
-			for i, loc := range tripSwagger.Path.Locations {
-				if loc.ID == pickupID {
-					pIdx = i
-				}
-				if loc.ID == dropoffID {
-					dIdx = i
-				}
-			}
-
-			if pIdx != -1 && dIdx != -1 && pIdx > dIdx {
-				rev := make([]models.LocationSwagger, len(tripSwagger.Path.Locations))
-				for i, loc := range tripSwagger.Path.Locations {
-					rev[len(rev)-1-i] = loc
-				}
-				tripSwagger.Path.Locations = rev
+		for i := range trip.Reservations {
+			if trip.Reservations[i].PassengerID == userID {
+				resForDirection = &trip.Reservations[i]
+				break
 			}
 		}
-	}
+
+		if resForDirection == nil && len(trip.Reservations) > 0 {
+			resForDirection = &trip.Reservations[0]
+		}
+
+		if resForDirection != nil {
+			pickupID := resForDirection.PickupLocationID
+			dropoffID := resForDirection.DropoffLocationID
+
+			pickupIdx := -1
+			dropIdx := -1
+			for i, loc := range trip.Path.Locations {
+				if loc.ID == pickupID {
+					pickupIdx = i
+				}
+				if loc.ID == dropoffID {
+					dropIdx = i
+				}
+			}
+
+			if pickupIdx != -1 && dropIdx != -1 && pickupIdx > dropIdx {
+				reversed := make([]*models.Location, len(trip.Path.Locations))
+				for i, loc := range trip.Path.Locations {
+					reversed[len(trip.Path.Locations)-1-i] = loc
+				}
+				trip.Path.Locations = reversed
+			}
+		}
+
+		tripSwagger := MapTripToSwagger(trip)
 
 		resSwaggerByID := make(map[uint]models.ReservationSwagger)
 		for _, rs := range tripSwagger.Reservations {
