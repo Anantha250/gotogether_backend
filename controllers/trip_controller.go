@@ -1317,7 +1317,6 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 // @Failure      404 {object} map[string]string "Reservation not found"
 // @Failure      409 {object} map[string]string "Invalid state or too far from destination"
 // @Router       /trips/confirm/{id}/passenger [post]
-// @Security     BearerAuth
 func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerUserID := c.Locals("user_id").(uint)
