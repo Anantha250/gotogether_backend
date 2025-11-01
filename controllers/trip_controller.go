@@ -1655,7 +1655,15 @@ func CancelTrip(db *gorm.DB) fiber.Handler {
 			now := time.Now().In(time.FixedZone("Asia/Bangkok", 7*3600))
 			cancellationDeadline := trip.ScheduledStartTime.Add(-cancellationWindow)
 
-			if now.After(cancellationDeadline) {
+			hasConfirmed := false
+			for _, res := range trip.Reservations {
+				if res.Status == "confirmed" {
+					hasConfirmed = true
+					break
+				}
+			}
+
+			if now.After(cancellationDeadline) && hasConfirmed {
 				trip.Driver.Balance -= driverPenalty
 				if err := tx.Save(&trip.Driver).Error; err != nil {
 					return errors.New("failed to apply driver penalty")
