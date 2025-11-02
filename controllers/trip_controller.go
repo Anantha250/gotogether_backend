@@ -151,7 +151,7 @@ type MyReservationResponse struct {
 	DropoffLocation *models.LocationSwagger      `json:"dropoff_location,omitempty"`
 	TripType        string                       `json:"trip_type"`
 
-	TripStatus string `json:"trip_status"`
+	TripStatus string              `json:"trip_status"`
 	TripPath   *models.PathSwagger `json:"trip_path"`
 }
 
@@ -820,8 +820,8 @@ func GetMyReservations(db *gorm.DB) fiber.Handler {
 				Lat:  r.DropoffLocation.Lat,
 				Lng:  r.DropoffLocation.Lng,
 			}
-			
-		if r.Trip.Path.ID != 0 {
+
+			if r.Trip.Path.ID != 0 {
 				res.TripPath = &models.PathSwagger{
 					ID:        r.Trip.Path.ID,
 					Name:      r.Trip.Path.Name,
@@ -1053,8 +1053,8 @@ func FindAndJoinTrip(db *gorm.DB) fiber.Handler {
 			}
 
 			if err := services.SendNotification(tx, tripToBook.DriverID,
-				fmt.Sprintf("New reservation request from passenger %d for trip %d", passengerID,
-					tripToBook.ID), "confirmation", &createdReservation.ID); err != nil {
+				fmt.Sprintf("มีคำขอจองใหม่จากผู้โดยสาร รับที่: %s ส่งที่: %s",
+					pickupLoc.Name, dropoffLoc.Name), "confirmation", &createdReservation.ID); err != nil {
 				return errors.New("failed to send notification to driver")
 			}
 
@@ -1191,8 +1191,18 @@ func ConfirmReservation(db *gorm.DB) fiber.Handler {
 				return errors.New("invalid action specified")
 			}
 
+			var pickupLoc, dropoffLoc models.Location
+			tx.First(&pickupLoc, reservation.PickupLocationID)
+			tx.First(&dropoffLoc, reservation.DropoffLocationID)
+
+			statusThai := "ยืนยัน"
+			if req.Action == "reject" {
+				statusThai = "ปฏิเสธ"
+			}
+
 			if err := services.SendNotification(tx, reservation.PassengerID,
-				fmt.Sprintf("Your reservation %d has been %s by the driver.", reservation.ID, reservation.Status),
+				fmt.Sprintf("การจองของคุณ #%d ได้รับการ%sจากคนขับแล้ว จุดรับ: %s ไปยัง: %s",
+					reservation.ID, statusThai, pickupLoc.Name, dropoffLoc.Name),
 				"inform", &reservation.ID); err != nil {
 				return errors.New("failed to send notification to passenger")
 			}
@@ -1311,8 +1321,10 @@ func StartTrip(db *gorm.DB) fiber.Handler {
 // PassengerConfirmArrival godoc
 // @Summary      Confirm Passenger Arrival
 // @Description  Passenger confirms arrival at dropoff. This only completes **this** passenger
-//               and releases escrow to the driver. If, after this, there are no more active
-//               reservations in the trip, the trip will be marked as completed.
+//
+//	and releases escrow to the driver. If, after this, there are no more active
+//	reservations in the trip, the trip will be marked as completed.
+//
 // @Tags         Trips
 // @Accept       json
 // @Produce      json
@@ -1350,7 +1362,7 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 				}
 				return errors.New("database error while finding reservation")
 			}
-			
+
 			if res.Trip.Status != "in_progress" && res.Trip.Status != "on_route" {
 				return errors.New("trip is not currently in progress")
 			}
@@ -1445,7 +1457,6 @@ func PassengerConfirmArrival(db *gorm.DB) fiber.Handler {
 		})
 	}
 }
-
 
 func GetMyPaths(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
