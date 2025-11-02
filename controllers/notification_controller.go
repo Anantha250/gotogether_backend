@@ -14,7 +14,7 @@ func GetNotifications(db *gorm.DB) fiber.Handler {
 		userID := c.Locals("user_id").(uint)
 		var notifications []dto.NotificationResponse
 		if err := db.Table("notifications").
-			Select("id, user_id, trip_id, reservation_id, title, type").
+			Select("id, user_id, reservation_id, title, type").
 			Where("user_id = ?", userID).
 			Scan(&notifications).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch notifications"})
