@@ -48,13 +48,14 @@ func GoogleCallback(db *gorm.DB) fiber.Handler {
 			return c.Status(fiber.StatusUnauthorized).SendString("Email must be kmitl.ac.th")
 		}
 
-		// Upsert user
 		user, err := models.FindUserByEmail(db, email)
 		if err != nil {
 			user, _ = models.CreateUser(db, email, userData["name"].(string))
 		} else {
-			user.Name = userData["name"].(string)
-			models.UpdateUser(db, user)
+			if user.Name == "" {
+				user.Name = userData["name"].(string)
+				models.UpdateUser(db, user)
+			}
 		}
 
 		jwtToken, _ := middleware.GenerateToken(int(user.ID))

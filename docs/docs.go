@@ -1576,7 +1576,7 @@ const docTemplate = `{
         },
         "/trips/confirm/{id}/passenger": {
             "post": {
-                "description": "Allows a passenger to confirm arrival at their dropoff location when close enough.",
+                "description": "Passenger confirms arrival at dropoff. If this is the last active reservation,",
                 "consumes": [
                     "application/json"
                 ],
