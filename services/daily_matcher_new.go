@@ -2,6 +2,7 @@ package services
 
 import (
 	"Softdev_Backend/models"
+	"Softdev_Backend/utils"
 	"fmt"
 	"sync"
 	"time"
@@ -49,6 +50,8 @@ func MatchOfferWithRequest(db *gorm.DB) {
 			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
 			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order_no < dropoff_pl.order_no",
 				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
+			Preload("PickupLocation").
+			Preload("DropoffLocation").
 			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
 			fmt.Println("Error fetching passenger requests:", err)
 			continue
@@ -95,6 +98,19 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				return err
 			}
 			// fmt.Println("created trip", trip.CarType, "with amount", trip.Amount)
+			var path *models.Path
+			path, err := utils.GetPathWithOrderedLocations(tx, offer.PathID)
+			if err != nil {
+				return fmt.Errorf("failed to get path locations: %w", err)
+			}
+
+			if err := SendNotification(tx, offer.DriverID,
+				fmt.Sprintf("มีคำขอจับคู่กับ package ของผู้โดยสาร เส้นทางเริ่มต้นที่: %s ถึงที่: %s เวลาออกเดินทาง %s",
+					path.Locations[0].Name,
+					path.Locations[len(path.Locations)-1].Name,
+					trip.ScheduledStartTime.Format("15:04")), "inform", &trip.ID); err != nil {
+				return fmt.Errorf("failed to send notification to driver: %w", err)
+			}
 
 			for _, req := range selected_requests {
 				reservation := models.Reservation{
@@ -104,6 +120,7 @@ func MatchOfferWithRequest(db *gorm.DB) {
 					EscrowStatus:      "pending",
 					Amount:            float64(offer.PricePerSeat) * float64(req.SeatsRequired),
 					Seats:             int(req.SeatsRequired),
+					PickupLocationID:  req.PickupLocationID,
 					DropoffLocationID: req.DropoffLocationID,
 					// DailyPackageID:    &req.ID, // ไม่ work รอแก้ไข
 				}
@@ -113,6 +130,15 @@ func MatchOfferWithRequest(db *gorm.DB) {
 				if err := tx.Create(&reservation).Error; err != nil {
 					return err
 				}
+
+				if err := SendNotification(tx, req.PassengerID,
+					fmt.Sprintf("คำขอของคุณได้รับการจับคู่แล้ว จุดรับ: %s จุดส่ง: %s เวลาออกเดินทาง: %s",
+						req.PickupLocation.Name,
+						req.DropoffLocation.Name,
+						req.Time), "inform", &reservation.ID); err != nil {
+					return err
+				}
+
 				// update request status
 				if err := tx.Model(&models.PassengerRequest{}).Where("id = ?", req.ID).Update("status", true).Error; err != nil {
 					return err
@@ -170,9 +196,22 @@ func ResetPackageStatus(db *gorm.DB) {
 				fmt.Printf("Warning: Unknown vehicle type '%s', using default refund amount\n", request.VehicleType)
 			}
 
-			// Update user balance
-			err := db.Model(&models.User{}).Where("id = ?", request.PassengerID).
-				UpdateColumn("balance", gorm.Expr("balance + ?", refundAmount)).Error
+			// Use transaction for refund and notification
+			err := db.Transaction(func(tx *gorm.DB) error {
+				// Update user balance
+				if err := tx.Model(&models.User{}).Where("id = ?", request.PassengerID).
+					UpdateColumn("balance", gorm.Expr("balance + ?", refundAmount)).Error; err != nil {
+					return err
+				}
+
+				// Send notification to passenger
+				notificationTitle := fmt.Sprintf("คืนเงิน %d บาท เนื่องจากไม่มีจับคู่กับคำขอของคุณ (Refund %d THB - No driver matched your request)", refundAmount, refundAmount)
+				if err := SendNotification(tx, request.PassengerID, notificationTitle, "inform", nil); err != nil {
+					return err
+				}
+
+				return nil
+			})
 
 			if err != nil {
 				fmt.Printf("Error refunding passenger ID %d: %v\n", request.PassengerID, err)
