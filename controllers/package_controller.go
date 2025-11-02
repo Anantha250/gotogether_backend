@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"Softdev_Backend/models"
+	"Softdev_Backend/services"
 	"Softdev_Backend/utils"
 	"errors"
 	"math"
@@ -152,28 +153,39 @@ func CreatePassengerRequest(db *gorm.DB) fiber.Handler {
 		case "suv":
 			price = 1750
 		}
-		if user.Balance < price {
-			return c.Status(fiber.StatusPaymentRequired).JSON(fiber.Map{
-				"error": "Insufficient balance",
-			})
-		}
-		user.Balance -= price
-		if err := db.Save(&user).Error; err != nil {
+		// Perform balance deduction and package creation atomically
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			// Re-check and deduct balance atomically to avoid race conditions
+			res := tx.Model(&models.User{}).
+				Where("id = ? AND balance >= ?", passengerID, price).
+				UpdateColumn("balance", gorm.Expr("balance - ?", price))
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return fiber.NewError(fiber.StatusPaymentRequired, "Insufficient balance")
+			}
+
+			// add expiration time
+			passengerPackage.ExpiresAt = time.Now().Add(30 * 24 * time.Hour)
+
+			// Create the passenger package in database
+			if err := tx.Create(&passengerPackage).Error; err != nil {
+				return err
+			}
+			return nil
+		}); err != nil {
+			// If the error is an HTTP error from above, pass through its status
+			if fe, ok := err.(*fiber.Error); ok {
+				return c.Status(fe.Code).JSON(fiber.Map{"error": fe.Message})
+			}
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Cannot update user balance",
+				"error": err.Error(),
 			})
 		}
 
-		// add expiration time
-		passengerPackage.ExpiresAt = time.Now().Add(30 * 24 * time.Hour)
-
-		// Create the passenger package in database
-		if err := db.Create(&passengerPackage).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Cannot create passenger package",
-			})
-		}
-
+		// Call daily matcher to match offers with this new request (for demo purpose)
+		services.MatchOfferWithRequest(db)
 		// Return the created package with ID
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 			"passenger_id": passengerPackage.PassengerID,

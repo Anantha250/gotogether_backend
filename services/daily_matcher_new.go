@@ -25,17 +25,32 @@ func MatchOfferWithRequest(db *gorm.DB) {
 
 	fmt.Println("CRON JOB: Starting daily declarative trip matching...")
 	now := time.Now()
-	t := time.Date(now.Year(), now.Month(), 13, 8, 30, 0, 0, now.Location()) // เปลี่ยนเป็น t := time.Now().Add(2 * time.Hour) ถ้าจะใช้จริง
+	// t := time.Date(now.Year(), now.Month(), 3, 0, 45, 0, 0, now.Location()) // เปลี่ยนเป็น t := time.Now().Add(2 * time.Hour) ถ้าจะใช้จริง
+	t := now
 	start_time := t.Add(-1 * time.Hour)
 	end_time := t.Add(1 * time.Hour)
-
 	var driverOffers []models.DriverOffer
-	if err := db.Table("driver_offers").Select("id, driver_id, path_id, vehicle_id, time, available_seats, price_per_seat").
-		Preload("Vehicle").
-		Where("status = ? AND available_seats > 0 AND dates @> ? AND time BETWEEN ? AND ?", false, pq.Array([]int32{int32(t.Day())}), start_time.Format("15:04"), end_time.Format("15:04")).
-		Find(&driverOffers).Error; err != nil {
-		fmt.Println("Error fetching driver offers:", err)
-		return
+	// Handle windows that cross midnight (e.g., 23:40 -> 00:40)
+	if end_time.Hour() < start_time.Hour() {
+		// Cross-day window: time >= start OR time <= end, and dates overlap today or next day
+		nextDay := int32(t.AddDate(0, 0, 1).Day())
+		if err := db.Table("driver_offers").Select("id, driver_id, path_id, vehicle_id, time, available_seats, price_per_seat").
+			Preload("Vehicle").
+			Where("status = ? AND available_seats > 0 AND dates && ? AND (time >= ? OR time <= ?)",
+				false, pq.Array([]int32{int32(t.Day()), nextDay}), start_time.Format("15:04"), end_time.Format("15:04")).
+			Find(&driverOffers).Error; err != nil {
+			fmt.Println("Error fetching driver offers:", err)
+			return
+		}
+	} else {
+		// Normal window: simple BETWEEN on same day
+		if err := db.Table("driver_offers").Select("id, driver_id, path_id, vehicle_id, time, available_seats, price_per_seat").
+			Preload("Vehicle").
+			Where("status = ? AND available_seats > 0 AND dates @> ? AND time BETWEEN ? AND ?", false, pq.Array([]int32{int32(t.Day())}), start_time.Format("15:04"), end_time.Format("15:04")).
+			Find(&driverOffers).Error; err != nil {
+			fmt.Println("Error fetching driver offers:", err)
+			return
+		}
 	}
 	if len(driverOffers) == 0 {
 		fmt.Println("CRON JOB: No driver offers to match. in range", start_time.Format("15:04"), "to", end_time.Format("15:04"))
@@ -46,15 +61,31 @@ func MatchOfferWithRequest(db *gorm.DB) {
 		end_time := start_time.Add(1 * time.Hour)
 
 		var passengerRequests []models.PassengerRequest
-		if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
-			Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
-			Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order_no < dropoff_pl.order_no",
-				start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
-			Preload("PickupLocation").
-			Preload("DropoffLocation").
-			Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
-			fmt.Println("Error fetching passenger requests:", err)
-			continue
+		if end_time.Hour() < start_time.Hour() {
+			fmt.Println("cross midnight passenger")
+			// Cross-midnight: time >= start OR time <= end
+			if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
+				Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
+				Where("(passenger_requests.time >= ? OR passenger_requests.time <= ?) AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order_no < dropoff_pl.order_no",
+					start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
+				Preload("PickupLocation").
+				Preload("DropoffLocation").
+				Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
+				fmt.Println("Error fetching passenger requests:", err)
+				continue
+			}
+		} else {
+			// Normal window: BETWEEN
+			if err := db.Joins("JOIN path_locations pickup_pl ON pickup_pl.location_id = passenger_requests.pickup_location_id AND pickup_pl.path_id = ?", offer.PathID).
+				Joins("JOIN path_locations dropoff_pl ON dropoff_pl.location_id = passenger_requests.dropoff_location_id AND dropoff_pl.path_id = ?", offer.PathID).
+				Where("passenger_requests.time BETWEEN ? AND ? AND passenger_requests.status = ? AND passenger_requests.vehicle_type = ? AND pickup_pl.order_no < dropoff_pl.order_no",
+					start_time.Format("15:04:05"), end_time.Format("15:04:05"), false, offer.Vehicle.VehicleType).
+				Preload("PickupLocation").
+				Preload("DropoffLocation").
+				Limit(offer.AvailableSeats).Find(&passengerRequests).Error; err != nil {
+				fmt.Println("Error fetching passenger requests:", err)
+				continue
+			}
 		}
 
 		if len(passengerRequests) == 0 {
