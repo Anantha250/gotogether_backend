@@ -255,9 +255,8 @@ func GetMyPassengerRequests(db *gorm.DB) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		passengerID := c.Locals("user_id").(uint)
 		var requests []models.PassengerRequest
-		if err := db.Preload("PickupLocation").Preload("DropoffLocation").Preload("ResultingTrip").
+		if err := db.Preload("PickupLocation").Preload("DropoffLocation").
 			Where("passenger_id = ?", passengerID).
-			Order("request_date desc").
 			Find(&requests).Error; err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to retrieve your requests"})
 		}
